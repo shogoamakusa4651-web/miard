@@ -398,6 +398,31 @@ header{height:62px;flex:none;display:flex;align-items:center;gap:22px;padding:0 
 .chip-cal:hover{color:var(--text)}
 .chip-cal.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 
+/* ===== CLIENTES (ficha) ===== */
+#viewCli{display:none;grid-row:2;min-height:0;grid-template-columns:300px 1fr}
+#viewCli.on{display:grid}
+.ficha{overflow-y:auto;background:var(--detail);min-height:0}
+.fwrap{padding:22px 28px 40px;max-width:1180px}
+.fhead{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.fhead .who{display:flex;gap:15px;align-items:center;min-width:0}
+.fhead .av{width:58px;height:58px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;flex:none}
+.fhead h1{font-family:var(--display);font-size:26px;font-weight:700;letter-spacing:-.6px;color:var(--navy-ink);line-height:1.15}
+.fdata{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--muted2);margin-top:5px}
+.fdata a{font-weight:700}
+.ckpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:20px 0 18px}
+@media(max-width:1100px){.ckpis{grid-template-columns:repeat(3,1fr)}}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:10.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);padding:11px 14px;background:var(--mid);border-bottom:1px solid var(--line2)}
+.tbl td{padding:11px 14px;border-bottom:1px solid oklch(0.955 0.004 95);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.tbl .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl tr.go{cursor:pointer}
+.tbl tr.go:hover td{background:oklch(0.975 0.004 95)}
+.tbl .sub{font-size:11.5px;color:var(--muted)}
+.tbl tfoot td{font-weight:800;background:var(--mid);border-top:1px solid var(--line2)}
+.notecard{padding:14px 18px;font-size:13px;line-height:1.6;color:var(--muted2);white-space:pre-wrap}
+.lnk{font-size:12px;font-weight:700;color:var(--accent-ink);cursor:pointer}
+
 /* utilidades que el código ya usaba pero no tenían estilo */
 .tiny{font-size:11.5px}
 .modal table{width:100%;border-collapse:collapse;font-size:13px}
@@ -468,6 +493,7 @@ header{height:62px;flex:none;display:flex;align-items:center;gap:22px;padding:0 
     <div id="hdLogo"></div>
     <nav class="navtabs">
       <span class="ntab on" id="navOps" onclick="setView('ops')">Operaciones</span>
+      <span class="ntab" id="navCli" onclick="setView('cli')">Clientes</span>
       <span class="ntab" id="navFin" onclick="setView('fin')">Finanzas</span>
       <span class="ntab" onclick="openRecordatorios()">Recordatorios <span id="remCount"></span></span>
       <span class="ntab" onclick="openPlantillas()">Plantillas</span>
@@ -507,6 +533,26 @@ header{height:62px;flex:none;display:flex;align-items:center;gap:22px;padding:0 
 
     <!-- Detalle -->
     <section class="detail" id="detail"></section>
+  </main>
+
+  <!-- Clientes (ficha) -->
+  <main id="viewCli">
+    <aside class="col-cli">
+      <div class="col-head">
+        <div class="col-caption">
+          <div><div class="cap">CARTERA</div><div class="num" id="cntCli2">0</div></div>
+          <button class="btn-new" onclick="nuevoCliente()"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nuevo</button>
+        </div>
+        <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="qCli2" placeholder="Nombre, teléfono, cédula/RNC…" oninput="renderListaFicha()"></div>
+        <select id="ordCli" style="margin-top:8px;padding:8px 11px;font-size:12.5px" onchange="renderListaFicha()">
+          <option value="nombre">Orden: nombre A–Z</option>
+          <option value="saldo">Orden: mayor balance pendiente</option>
+          <option value="reciente">Orden: más recientes</option>
+        </select>
+      </div>
+      <div class="col-list" id="listCli2"></div>
+    </aside>
+    <section class="ficha" id="ficha"></section>
   </main>
 
   <!-- Finanzas -->
@@ -607,7 +653,7 @@ let DATOS_BLOQUEADOS = false;
 function load(){
   let r = null;
   try{ r = localStorage.getItem(KEY); }catch(e){}
-  if(!r){ DB = seed(); return; }
+  if(!r){ DB = seed(); migrar(DB); return; }
   try{
     DB = JSON.parse(r);
     if(!DB || typeof DB!=="object" || !DB.settings) throw new Error("estructura");
@@ -628,6 +674,8 @@ function migrar(db){
     migrarCots(e);
     e.pagos = e.pagos || []; e.recordatorios = e.recordatorios || [];
     e.factura = e.factura || {activa:false, numero:"", fecha:""};
+    // Facturas antiguas: se amarran a la cotización que estaba activa.
+    if(e.factura.activa && !e.factura.cotId) e.factura.cotId = e.cotActiva;
   });
   db.plantillas.forEach(p=>{ p.lineas = p.lineas || []; });
   const s = db.settings;
@@ -665,7 +713,27 @@ function migrarCots(e){
   if(!e.cotActiva || !e.cotizaciones.find(c=>c.id===e.cotActiva)) e.cotActiva=e.cotizaciones[0].id;
   return e;
 }
-function curCot(e){ migrarCots(e); return e.cotizaciones.find(c=>c.id===e.cotActiva) || e.cotizaciones[0]; }
+/* Dos ideas distintas que antes estaban mezcladas:
+   · cotBase(e): la cotización que CUENTA para totales, balance y finanzas.
+       Si el expediente está facturado, es siempre la facturada (no cambia sola).
+   · curCot(e):  la cotización que se está VIENDO/EDITANDO en pantalla.
+   Antes, con solo abrir o crear otra cotización cambiaban los totales del
+   expediente, incluso el monto de una factura ya emitida. */
+function facturado(e){ return !!(e.factura && e.factura.activa); }
+function cotBase(e){
+  migrarCots(e);
+  const id = facturado(e) && e.factura.cotId ? e.factura.cotId : e.cotActiva;
+  return e.cotizaciones.find(c=>c.id===id) || e.cotizaciones[0];
+}
+function curCot(e){
+  if(state.exp===e.id && state.cotOpen){
+    const v = e.cotizaciones.find(c=>c.id===state.cotOpen);
+    if(v) return v;
+  }
+  return cotBase(e);
+}
+function esFacturaDe(e,q){ return facturado(e) && q.id===cotBase(e).id; }
+function totalRealDe(q){return (q.lineas||[]).reduce((s,l)=>s+(l.real===null||l.real===undefined||l.real===""?(Number(l.monto)||0):(Number(l.real)||0)),0)}
 function totalCotDe(cot){return (cot.lineas||[]).reduce((s,l)=>s+(Number(l.monto)||0),0)}
 
 /* ================= HELPERS ================= */
@@ -711,8 +779,8 @@ function cliente(id){return DB.clientes.find(c=>c.id===id)}
 function expediente(id){return DB.expedientes.find(e=>e.id===id)}
 function expsDe(cid){return DB.expedientes.filter(e=>e.clienteId===cid)}
 
-function totalCot(e){return (curCot(e).lineas||[]).reduce((s,l)=>s+(Number(l.monto)||0),0)}
-function totalReal(e){return (curCot(e).lineas||[]).reduce((s,l)=>s+(l.real===null||l.real===""?(Number(l.monto)||0):(Number(l.real)||0)),0)}
+function totalCot(e){return totalCotDe(cotBase(e))}
+function totalReal(e){return totalRealDe(cotBase(e))}
 function totalPag(e){return (e.pagos||[]).reduce((s,p)=>s+(Number(p.monto)||0),0)}
 function balance(e){return totalReal(e)-totalPag(e)}
 function remPend(e){return (e.recordatorios||[]).filter(r=>!r.hecho)}
@@ -861,15 +929,19 @@ function salir(){
 function renderAll(){
   save(); renderKPIs(); renderClientes(); renderExpedientes(); renderDetalle();
   if(state.view==="fin") renderFinanzas();
+  if(state.view==="cli") renderVistaClientes();
 }
 
 function setView(v){
   state.view = v;
   $("viewOps").style.display = v==="ops" ? "grid" : "none";
   $("viewFin").classList.toggle("on", v==="fin");
+  $("viewCli").classList.toggle("on", v==="cli");
   $("navOps").classList.toggle("on", v==="ops");
+  $("navCli").classList.toggle("on", v==="cli");
   $("navFin").classList.toggle("on", v==="fin");
   if(v==="fin") renderFinanzas();
+  if(v==="cli") renderVistaClientes();
   renderKPIs();
 }
 
@@ -923,7 +995,8 @@ function renderExpedientes(){
   const ex = expsDe(c.id);
   if(mini) mini.innerHTML = `<div class="expmini">
     <div class="av" style="background:${avColor(c.nombre)}">${esc(inicial(c.nombre))}</div>
-    <div><b>${esc(c.nombre)}</b><div>${c.telefono?esc(c.telefono)+" · ":""}${ex.length} expediente${ex.length!==1?"s":""}</div></div>
+    <div class="grow"><b>${esc(c.nombre)}</b><div>${c.telefono?esc(c.telefono)+" · ":""}${ex.length} expediente${ex.length!==1?"s":""}</div></div>
+    <span class="lnk" onclick="state.ctab='exp';setView('cli')">Ficha →</span>
   </div>`;
   const q = $("qExp").value.toLowerCase();
   const list = ex.filter(e=>!q || e.titulo.toLowerCase().includes(q) || (e.vin||"").toLowerCase().includes(q));
@@ -954,19 +1027,27 @@ function setTab(t){ state.tab=t; if(t!=="cot") state.cotOpen=null; renderDetalle
 function nuevaCotizacion(eid){
   const e=expediente(eid); if(!e) return;
   const c=nuevaCot(); c.lineas = copiarLineas(plantillaDef());
-  e.cotizaciones.push(c); e.cotActiva=c.id;
-  state.cotOpen=c.id; state.tab="cot";
-  save(); renderDetalle(); toast("Cotización "+c.numero+" creada");
+  e.cotizaciones.push(c);
+  // Una factura emitida no se mueve: la cotización nueva queda como borrador.
+  if(!facturado(e)) e.cotActiva=c.id;
+  state.exp=eid; state.cotOpen=c.id; state.tab="cot";
+  renderAll();
+  toast("Cotización "+c.numero+" creada"+(facturado(e)?" como borrador (la factura no cambia)":""));
 }
+/* Abrir una cotización es solo para verla/editarla: ya no cambia los totales. */
 function abrirCot(eid,cid){
   const e=expediente(eid); if(!e) return;
-  state.cotOpen=cid; e.cotActiva=cid;
-  save(); renderDetalle();
+  state.cotOpen=cid; renderDetalle();
+}
+function marcarActiva(eid,cid){
+  const e=expediente(eid); if(!e||facturado(e)) return;
+  e.cotActiva=cid; renderAll(); toast("Ahora esta cotización cuenta para los totales");
 }
 function cerrarCot(){ state.cotOpen=null; renderDetalle(); }
 function borrarCot(eid,cid){
   const e=expediente(eid); if(!e) return;
   if(e.cotizaciones.length<=1){ toast("El expediente debe tener al menos una cotización"); return; }
+  if(facturado(e) && e.factura.cotId===cid){ toast("No se puede eliminar la cotización facturada"); return; }
   if(!confirm("¿Eliminar esta cotización?")) return;
   e.cotizaciones = e.cotizaciones.filter(c=>c.id!==cid);
   if(e.cotActiva===cid) e.cotActiva=e.cotizaciones[0].id;
@@ -997,7 +1078,7 @@ function renderDetalle(){
         </div>
         <div class="dmeta">
           ${e.vin?`<span>VIN ${esc(e.vin)}</span>`:""}
-          <span>${esFact?"Factura "+esc(e.factura.numero):"Cotización "+esc(curCot(e).numero)}</span>
+          <span>${esFact?"Factura "+esc(e.factura.numero):"Cotización "+esc(cotBase(e).numero)}</span>
           <span>${esc(c?c.nombre:"—")}</span>
         </div>
       </div>
@@ -1053,7 +1134,6 @@ function varCell(d){
 function tabCot(e){
   const abierta = state.cotOpen && e.cotizaciones.find(c=>c.id===state.cotOpen);
   if(!abierta) return cotCards(e);
-  e.cotActiva = state.cotOpen;
   return cotSheet(e);
 }
 
@@ -1066,7 +1146,7 @@ function cotCards(e){
     </div>
     <div class="cotcards">
       ${e.cotizaciones.map(c=>{
-        const tc=totalCotDe(c), esActiva=c.id===e.cotActiva;
+        const tc=totalCotDe(c), esActiva=c.id===cotBase(e).id;
         const est = esFact&&esActiva ? ["Facturada","var(--green-soft)","var(--green)"]
                   : esActiva ? ["Activa","var(--accent-soft)","var(--accent-ink)"]
                   : ["Borrador","oklch(0.95 0.004 90)","var(--muted)"];
@@ -1085,13 +1165,16 @@ function cotCards(e){
 }
 
 function cotSheet(e){
-  const L = curCot(e).lineas||[];
+  const q = curCot(e), L = q.lineas||[];
   const s = DB.settings, c = cliente(e.clienteId);
-  const esFact = e.factura && e.factura.activa;
-  const num = esFact ? e.factura.numero : curCot(e).numero;
-  const fecha = esFact ? e.factura.fecha : curCot(e).fecha;
+  const esFact = esFacturaDe(e,q);                 // esta hoja ES la factura
+  const cuenta = q.id===cotBase(e).id;             // esta hoja cuenta para totales
+  const num = esFact ? e.factura.numero : q.numero;
+  const fecha = esFact ? e.factura.fecha : q.fecha;
   const vence = fecha ? new Date(Date.parse(fecha)+s.validez*864e5).toISOString().slice(0,10) : "";
-  const tc = totalCot(e), tr = totalReal(e);
+  const tc = totalCotDe(q), tr = totalRealDe(q);
+  const estado = esFact ? "Factura emitida" : cuenta ? "Activa · cuenta para totales"
+               : facturado(e) ? "Borrador · el expediente ya está facturado" : "Borrador · no cuenta para totales";
 
   return `<div class="cotwrap">
     <div style="width:760px;max-width:100%;margin-bottom:12px">
@@ -1099,8 +1182,8 @@ function cotSheet(e){
     </div>
     <div class="cotbar">
       <div class="row">
-        <span class="st">${esFact?"Factura emitida":"Borrador · sin enviar"}</span>
-        <span class="ed">Última edición ${fdate(curCot(e).fecha)}</span>
+        <span class="st" style="${esFact||cuenta?"background:var(--green-soft);color:var(--green)":""}">${estado}</span>
+        ${!cuenta && !facturado(e) ? `<button class="btn sec sm" onclick="marcarActiva('${e.id}','${q.id}')">Usar esta para los totales</button>` : ""}
       </div>
       <div class="tools">
         <button class="btn sec" onclick="cargarPlantilla('${e.id}')">${ICON.pencil}Cargar plantilla</button>
@@ -1131,7 +1214,7 @@ function cotSheet(e){
       <div class="party">
         <div class="p"><div class="l">Cliente</div>
           <div class="big">${esc(c?c.nombre:"—")}</div>
-          <div class="sm">${[c&&c.telefono,c&&c.email].filter(Boolean).map(esc).join(" · ")||"&nbsp;"}</div></div>
+          <div class="sm">${[c&&c.documento&&((c.tipo==="Empresa"?"RNC ":"Cédula ")+c.documento),c&&c.telefono,c&&c.email].filter(Boolean).map(esc).join(" · ")||"&nbsp;"}</div></div>
         <div class="p"><div class="l">Vehículo</div>
           <div class="big">${esc(e.titulo)}</div>
           <div class="sm">${e.vin?"VIN "+esc(e.vin):"&nbsp;"}</div></div>
@@ -1241,7 +1324,7 @@ function tabDet(e){
     <div class="card" style="padding:20px">
       <div class="t" style="font-weight:800;font-size:15px;margin-bottom:6px">Logística y estatus</div>
       <div class="kv"><span>Estado</span><span>${esc(e.estado)}</span></div>
-      <div class="kv"><span>Documento</span><span>${esFact?"Factura "+esc(e.factura.numero):"Cotización "+esc(curCot(e).numero)}</span></div>
+      <div class="kv"><span>Documento</span><span>${esFact?"Factura "+esc(e.factura.numero):"Cotización "+esc(cotBase(e).numero)}</span></div>
       <div class="kv"><span>Cliente</span><span>${esc(c?c.nombre:"—")}</span></div>
       <div class="kv"><span>Abonado</span><span>${money(totalPag(e))}</span></div>
       <div class="kv"><span>Balance</span><span style="color:${balance(e)>0?"var(--red)":"var(--green)"}">${money(Math.max(0,balance(e)))}</span></div>
@@ -1255,45 +1338,293 @@ function tabDet(e){
   </div>`;
 }
 
+/* ================= VISTA CLIENTES (ficha) =================
+   Todo lo de un cliente en un solo lugar: datos, expedientes,
+   cotizaciones, facturas, pagos y estado de cuenta.
+   Comparte la selección (state.cli) con Operaciones. */
+function resumenCliente(cid){
+  const ex = expsDe(cid), apr = ex.filter(esAprobado);
+  return {
+    ex, apr,
+    activos:   ex.filter(e=>e.estado!=="Entregado").length,
+    cotizado:  ex.reduce((s,e)=>s+totalCot(e),0),
+    facturado: apr.reduce((s,e)=>s+totalReal(e),0),
+    abonado:   ex.reduce((s,e)=>s+totalPag(e),0),
+    balance:   apr.reduce((s,e)=>s+Math.max(0,balance(e)),0)
+  };
+}
+/* Enlace de WhatsApp: los números dominicanos de 10 dígitos llevan el 1 delante. */
+function waLink(tel){
+  let d = String(tel||"").replace(/\D/g,"");
+  if(d.length===10 && /^(809|829|849)/.test(d)) d = "1"+d;
+  return d.length>=10 ? "https://wa.me/"+d : "";
+}
+
+function renderVistaClientes(){ renderListaFicha(); renderFicha(); }
+
+function renderListaFicha(){
+  const q = ($("qCli2").value||"").toLowerCase().trim();
+  const ord = $("ordCli").value;
+  let list = DB.clientes.filter(c=>!q ||
+    (c.nombre||"").toLowerCase().includes(q) || (c.telefono||"").includes(q) ||
+    (c.documento||"").toLowerCase().includes(q) || (c.email||"").toLowerCase().includes(q));
+  const R = {}; list.forEach(c=>R[c.id]=resumenCliente(c.id));
+  if(ord==="saldo")        list.sort((a,b)=>R[b.id].balance-R[a.id].balance);
+  else if(ord==="reciente") list.sort((a,b)=>(b.creado||"").localeCompare(a.creado||""));
+  else                     list.sort((a,b)=>(a.nombre||"").localeCompare(b.nombre||"","es"));
+  $("listCli2").innerHTML = list.length ? list.map(c=>{
+    const r = R[c.id];
+    return `<div class="cli ${state.cli===c.id?"on":""}" onclick="state.cli='${c.id}';state.exp=null;state.ctab=state.ctab||'exp';renderVistaClientes();renderClientes();renderExpedientes();renderDetalle()">
+      <div class="av" style="background:${avColor(c.nombre)}">${esc(inicial(c.nombre))}</div>
+      <div class="grow"><div class="nm trunc">${esc(c.nombre)}</div>
+        <div class="sub trunc">${esc(c.documento||c.telefono||"Sin datos de contacto")}</div></div>
+      <div class="right"><div class="saldo" style="color:${r.balance>0?"var(--red)":"var(--muted)"}">${money(r.balance)}</div>
+        <div class="nexp">${r.ex.length} exp.</div></div>
+    </div>`;
+  }).join("") : `<div class="empty">${q?"Ningún cliente coincide.":"Sin clientes.<br>Presiona <b>Nuevo</b> para empezar."}</div>`;
+  $("cntCli2").textContent = DB.clientes.length;
+}
+
+function renderFicha(){
+  const c = cliente(state.cli);
+  if(!c){
+    $("ficha").innerHTML = `<div class="fwrap"><div class="empty" style="padding-top:110px">
+      <img src="${LOGO_DEF}" style="opacity:.14;margin:0 auto 20px;width:180px;display:block">
+      Selecciona un cliente para ver su ficha:<br>expedientes, cotizaciones, facturas, pagos y estado de cuenta.</div></div>`;
+    return;
+  }
+  const r = resumenCliente(c.id), wa = waLink(c.telefono);
+  const tab = state.ctab || "exp";
+  const nCot = r.ex.reduce((s,e)=>s+e.cotizaciones.length,0);
+  const nFac = r.ex.filter(e=>e.factura&&e.factura.activa).length;
+  const nPag = r.ex.reduce((s,e)=>s+(e.pagos||[]).length,0);
+  const T = {exp:`Expedientes (${r.ex.length})`, cot:`Cotizaciones (${nCot})`, fac:`Facturas (${nFac})`, pag:`Pagos (${nPag})`, dat:"Datos"};
+  const kpi=(lbl,val,color,sub)=>`<div class="fk"><div class="lbl">${lbl}</div>
+    <div class="val" style="font-size:21px;color:${color||"var(--text)"}">${val}</div>${sub?`<div class="sub" style="color:var(--muted);font-weight:600">${sub}</div>`:""}</div>`;
+
+  $("ficha").innerHTML = `<div class="fwrap">
+    <div class="fhead">
+      <div class="who">
+        <div class="av" style="background:${avColor(c.nombre)}">${esc(inicial(c.nombre))}</div>
+        <div style="min-width:0">
+          <h1>${esc(c.nombre)}</h1>
+          <div class="fdata">
+            ${c.tipo?`<span>${esc(c.tipo)}</span>`:""}
+            ${c.documento?`<span>${c.tipo==="Empresa"?"RNC":"Cédula"} ${esc(c.documento)}</span>`:""}
+            ${c.telefono?`<span>📞 ${esc(c.telefono)}</span>`:""}
+            ${wa?`<a href="${wa}" target="_blank" rel="noopener">WhatsApp ↗</a>`:""}
+            ${c.email?`<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`:""}
+            ${c.direccion?`<span>📍 ${esc(c.direccion)}</span>`:""}
+            <span>Cliente desde ${fshort(c.creado)}</span>
+          </div>
+        </div>
+      </div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button class="btn sec" onclick="editarCliente('${c.id}')">${ICON.pencil}Editar</button>
+        <button class="btn sec" onclick="imprimirEstadoCuenta('${c.id}')">${ICON.printer}Estado de cuenta</button>
+        <button class="btn" onclick="setView('ops');nuevoExpediente()">+ Expediente</button>
+      </div>
+    </div>
+
+    <div class="ckpis">
+      ${kpi("Expedientes activos", r.activos, null, `${r.ex.length} en total`)}
+      ${kpi("Cotizado", money(r.cotizado))}
+      ${kpi("Facturado / aprobado", money(r.facturado))}
+      ${kpi("Abonado", money(r.abonado), "var(--green)")}
+      ${kpi("Balance pendiente", money(r.balance), r.balance>0?"var(--red)":"var(--green)")}
+    </div>
+
+    <div class="tabs">${Object.keys(T).map(k=>`<span class="tab ${tab===k?"on":""}" onclick="state.ctab='${k}';renderFicha()">${T[k]}</span>`).join("")}</div>
+    ${tab==="exp"?fichaExp(c,r):tab==="cot"?fichaCot(c,r):tab==="fac"?fichaFac(c,r):tab==="pag"?fichaPag(c,r):fichaDat(c)}
+  </div>`;
+}
+
+/* Abre un expediente en Operaciones, opcionalmente en una pestaña o cotización concreta. */
+function irExp(eid, tab, cotId){
+  const e = expediente(eid); if(!e) return;
+  state.cli = e.clienteId; state.exp = eid; state.tab = tab||"cot";
+  state.cotOpen = null;
+  if(cotId) state.cotOpen = cotId;
+  setView("ops"); renderAll();
+}
+
+function fichaExp(c,r){
+  if(!r.ex.length) return `<div class="card"><div class="empty">Este cliente no tiene expedientes.<br>
+    <span class="lnk" onclick="setView('ops');nuevoExpediente()">+ Crear el primero</span></div></div>`;
+  return `<div class="card"><table class="tbl">
+    <thead><tr><th>Vehículo / pieza</th><th>Estado</th><th class="num">Cotizado</th><th class="num">Real</th><th class="num">Abonado</th><th class="num">Balance</th></tr></thead>
+    <tbody>${r.ex.map(e=>{ const apr=esAprobado(e), b=balance(e);
+      return `<tr class="go" onclick="irExp('${e.id}')">
+        <td><b>${esc(e.titulo)}</b><div class="sub">${e.vin?"VIN "+esc(e.vin)+" · ":""}Abierto ${fshort(e.creado)}${remVencidos(e).length?` · <span style="color:var(--red);font-weight:700">⚠ ${remVencidos(e).length} recordatorio(s)</span>`:""}</div></td>
+        <td><span class="badge ${PILL[e.estado]||"b-prospecto"}">${esc(e.estado)}</span></td>
+        <td class="num">${money(totalCot(e))}</td>
+        <td class="num">${money(totalReal(e))}</td>
+        <td class="num" style="color:var(--green)">${money(totalPag(e))}</td>
+        <td class="num" style="font-weight:700;color:${!apr?"var(--faint)":b>0?"var(--red)":"var(--green)"}">${apr?money(Math.max(0,b)):"—"}</td>
+      </tr>`; }).join("")}</tbody>
+    <tfoot><tr><td colspan="2">Totales</td><td class="num">${money(r.cotizado)}</td><td class="num">${money(r.ex.reduce((s,e)=>s+totalReal(e),0))}</td>
+      <td class="num">${money(r.abonado)}</td><td class="num" style="color:${r.balance>0?"var(--red)":"var(--green)"}">${money(r.balance)}</td></tr></tfoot>
+  </table></div>
+  <p class="tiny muted" style="margin-top:8px">El balance solo cuenta expedientes aprobados o facturados. Toca una fila para abrir el expediente.</p>`;
+}
+
+function fichaCot(c,r){
+  const rows = [];
+  r.ex.forEach(e=>e.cotizaciones.forEach(q=>rows.push({e,q})));
+  rows.sort((a,b)=>(b.q.fecha||"").localeCompare(a.q.fecha||""));
+  if(!rows.length) return `<div class="card"><div class="empty">Sin cotizaciones.</div></div>`;
+  return `<div class="card"><table class="tbl">
+    <thead><tr><th>No.</th><th>Expediente</th><th>Fecha</th><th>Estado</th><th class="num">Conceptos</th><th class="num">Total</th></tr></thead>
+    <tbody>${rows.map(({e,q})=>{
+      const act = q.id===cotBase(e).id, fac = esFacturaDe(e,q);
+      const est = fac?["Facturada","var(--green-soft)","var(--green)"]:act?["Activa","var(--accent-soft)","var(--accent-ink)"]:["Borrador","oklch(0.95 0.004 90)","var(--muted)"];
+      return `<tr class="go" onclick="irExp('${e.id}','cot','${q.id}')">
+        <td><b>${esc(q.numero)}</b></td><td>${esc(e.titulo)}</td><td>${fshort(q.fecha)}</td>
+        <td><span class="badge" style="background:${est[1]};color:${est[2]}">${est[0]}</span></td>
+        <td class="num">${(q.lineas||[]).length}</td><td class="num"><b>${money(totalCotDe(q))}</b></td></tr>`;
+    }).join("")}</tbody></table></div>`;
+}
+
+function fichaFac(c,r){
+  const F = r.ex.filter(e=>e.factura&&e.factura.activa).sort((a,b)=>(b.factura.fecha||"").localeCompare(a.factura.fecha||""));
+  if(!F.length) return `<div class="card"><div class="empty">Sin facturas.<br>Se generan con <b>Convertir en factura</b> dentro de cada expediente.</div></div>`;
+  const tt = F.reduce((s,e)=>s+totalReal(e),0), tp = F.reduce((s,e)=>s+totalPag(e),0);
+  return `<div class="card"><table class="tbl">
+    <thead><tr><th>No.</th><th>Expediente</th><th>Fecha</th><th class="num">Total</th><th class="num">Abonado</th><th class="num">Balance</th></tr></thead>
+    <tbody>${F.map(e=>{ const b=Math.max(0,balance(e));
+      return `<tr class="go" onclick="irExp('${e.id}','pag')">
+        <td><b>${esc(e.factura.numero)}</b></td><td>${esc(e.titulo)}</td><td>${fshort(e.factura.fecha)}</td>
+        <td class="num">${money(totalReal(e))}</td><td class="num" style="color:var(--green)">${money(totalPag(e))}</td>
+        <td class="num" style="font-weight:700;color:${b>0?"var(--red)":"var(--green)"}">${b>0?money(b):"Saldada"}</td></tr>`;
+    }).join("")}</tbody>
+    <tfoot><tr><td colspan="3">Totales</td><td class="num">${money(tt)}</td><td class="num">${money(tp)}</td><td class="num">${money(Math.max(0,tt-tp))}</td></tr></tfoot>
+  </table></div>`;
+}
+
+function fichaPag(c,r){
+  const P = [];
+  r.ex.forEach(e=>(e.pagos||[]).forEach(p=>P.push({e,p})));
+  P.sort((a,b)=>(b.p.fecha||"").localeCompare(a.p.fecha||""));
+  return `<div class="card">
+    <div class="card-hd"><div class="t">Historial de pagos</div>
+      <button class="btn acc sm" onclick="abonoDesdeFicha('${c.id}')">+ Registrar abono</button></div>
+    ${P.length?`<table class="tbl">
+      <thead><tr><th>Fecha</th><th>Expediente</th><th>Método</th><th>Concepto</th><th class="num">Monto</th></tr></thead>
+      <tbody>${P.map(({e,p})=>`<tr class="go" onclick="irExp('${e.id}','pag')">
+        <td>${fshort(p.fecha)}</td><td>${esc(e.titulo)}</td><td>${esc(p.metodo||"—")}</td><td>${esc(p.concepto||"—")}</td>
+        <td class="num" style="font-weight:700;color:var(--green)">${money(p.monto)}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td colspan="4">Total abonado</td><td class="num">${money(r.abonado)}</td></tr></tfoot>
+    </table>`:`<div class="empty">Sin abonos registrados.</div>`}
+  </div>`;
+}
+function abonoDesdeFicha(cid){
+  const ex = expsDe(cid);
+  if(!ex.length){ toast("Primero crea un expediente para este cliente"); return; }
+  if(ex.length===1){ nuevoPago(ex[0].id); return; }
+  modal("¿A qué expediente va el abono?",
+    ex.map(e=>`<div class="item" style="border:1px solid var(--line);margin-bottom:7px" onclick="closeModal(true);nuevoPago('${e.id}')">
+      <div class="t">${esc(e.titulo)} <span class="badge ${PILL[e.estado]||"b-prospecto"}">${esc(e.estado)}</span></div>
+      <div class="s">${esAprobado(e)?"Balance "+money(Math.max(0,balance(e))):"Aún no aprobado · cotizado "+money(totalCot(e))}</div></div>`).join(""),
+    `<button class="btn sec" onclick="closeModal()">Cancelar</button>`);
+}
+
+function fichaDat(c){
+  const row=(k,v)=>`<div class="kv"><span>${k}</span><span>${v?esc(v):'<span class="muted" style="font-weight:400">—</span>'}</span></div>`;
+  return `<div class="g2 even">
+    <div class="card" style="padding:20px">
+      <div class="t" style="font-weight:800;font-size:15px;margin-bottom:6px">Datos del cliente</div>
+      ${row("Nombre",c.nombre)}${row("Tipo",c.tipo)}${row(c.tipo==="Empresa"?"RNC":"Cédula / RNC",c.documento)}
+      ${row("Teléfono",c.telefono)}${row("Email",c.email)}${row("Dirección",c.direccion)}${row("Cliente desde",fshort(c.creado))}
+      <div class="row" style="margin-top:16px;gap:8px"><button class="btn sec" onclick="editarCliente('${c.id}')">${ICON.pencil}Editar datos</button></div>
+    </div>
+    <div class="card">
+      <div class="card-hd"><div class="t">Notas</div></div>
+      <div class="notecard">${c.notas?esc(c.notas):'<span class="muted">Sin notas. Usa «Editar datos» para agregar preferencias, acuerdos o referencias.</span>'}</div>
+    </div>
+  </div>`;
+}
+
+/* Estado de cuenta imprimible del cliente. */
+function imprimirEstadoCuenta(cid){
+  const c = cliente(cid), s = DB.settings, r = resumenCliente(cid);
+  const P = []; r.ex.forEach(e=>(e.pagos||[]).forEach(p=>P.push({e,p})));
+  P.sort((a,b)=>(a.p.fecha||"").localeCompare(b.p.fecha||""));
+  const logo = `<img src="${s.logo||LOGO_DEF}" style="height:52px;width:auto;object-fit:contain">`;
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
+<title>Estado de cuenta — ${esc(c.nombre)}</title><style>${PRINT_CSS}</style></head><body>
+<div class="noprint"><button class="g" onclick="window.close()">Cerrar</button><button onclick="window.print()">Guardar como PDF</button></div>
+<div class="doc">
+  <div class="top">
+    <div>${logo}<div class="tag">${esc(s.tagline||"")}</div></div>
+    <div class="meta"><div class="badge">Estado de cuenta</div>
+      <div><span class="lbl">Fecha</span>${fdate(today())}</div></div>
+  </div>
+  <div class="cols"><div class="box"><div class="lbl">Cliente</div><div class="big">${esc(c.nombre)}</div>
+    <div class="sm">${[c.documento&&((c.tipo==="Empresa"?"RNC ":"Cédula ")+c.documento), c.telefono, c.email, c.direccion].filter(Boolean).map(esc).join(" · ")||"&nbsp;"}</div></div></div>
+  <table><thead><tr><th>Expediente</th><th>Documento</th><th class="n">Total</th><th class="n">Abonado</th><th class="n">Balance</th></tr></thead>
+    <tbody>${r.apr.map(e=>`<tr><td>${esc(e.titulo)}</td><td>${e.factura&&e.factura.activa?esc(e.factura.numero):esc(cotBase(e).numero)}</td>
+      <td class="n">${money(totalReal(e))}</td><td class="n">${money(totalPag(e))}</td><td class="n">${money(Math.max(0,balance(e)))}</td></tr>`).join("")
+      || '<tr><td colspan="5" style="color:#9a9aa2;padding:18px 0">Sin expedientes aprobados o facturados.</td></tr>'}</tbody></table>
+  <div class="tot"><div class="totbox">
+    <div class="totrow"><span>Total facturado</span><span>${money(r.facturado)}</span></div>
+    <div class="totrow"><span>Total abonado</span><span>− ${money(r.apr.reduce((s2,e)=>s2+totalPag(e),0))}</span></div>
+    <div class="totrow grand"><span>BALANCE</span><span>${money(r.balance)}</span></div>
+  </div></div>
+  ${P.length?`<h4 style="margin-top:18px;font-size:10px;letter-spacing:1.3px;text-transform:uppercase;color:#8a8a92">Detalle de pagos</h4>
+  <table><thead><tr><th>Fecha</th><th>Expediente</th><th>Método</th><th class="n">Monto</th></tr></thead>
+    <tbody>${P.map(({e,p})=>`<tr><td>${fdate(p.fecha)}</td><td>${esc(e.titulo)}</td><td>${esc(p.metodo||"")}</td><td class="n">${money(p.monto)}</td></tr>`).join("")}</tbody></table>`:""}
+  <div class="foot">${esc(s.empresa)}${s.rnc?" · RNC "+esc(s.rnc):""}${s.tel?" · "+esc(s.tel):""}${s.email?" · "+esc(s.email):""}</div>
+</div></body></html>`;
+  const w = window.open("", "_blank", "width=940,height=1000");
+  if(!w){ toast("Permite las ventanas emergentes para imprimir"); return; }
+  w.document.write(html); w.document.close();
+}
+
 /* ================= ACCIONES: CLIENTES ================= */
+/* Formulario compartido por "Nuevo" y "Editar" cliente. */
+function formCliente(c){
+  c = c || {};
+  const tipo = c.tipo || "Persona";
+  return `<div class="f"><label>Nombre *</label><input id="mNom" value="${esc(c.nombre||"")}" placeholder="Nombre completo o razón social"></div>
+     <div class="fgrid" style="margin-top:10px">
+       <div class="f"><label>Tipo</label><select id="mTipo">${["Persona","Empresa"].map(t=>`<option ${t===tipo?"selected":""}>${t}</option>`).join("")}</select></div>
+       <div class="f"><label>Cédula / RNC</label><input id="mDoc" value="${esc(c.documento||"")}" placeholder="Opcional"></div>
+       <div class="f"><label>Teléfono / WhatsApp</label><input id="mTel" value="${esc(c.telefono||"")}" placeholder="809-000-0000"></div>
+       <div class="f"><label>Email</label><input id="mMail" value="${esc(c.email||"")}" placeholder="Opcional"></div>
+     </div>
+     <div class="f" style="margin-top:10px"><label>Dirección</label><input id="mDir" value="${esc(c.direccion||"")}" placeholder="Opcional"></div>
+     <div class="f" style="margin-top:10px"><label>Notas</label><textarea id="mNot" placeholder="Preferencias, acuerdos, referencias…">${esc(c.notas||"")}</textarea></div>`;
+}
+function leerFormCliente(c){
+  c.nombre=$("mNom").value.trim(); c.tipo=$("mTipo").value; c.documento=$("mDoc").value.trim();
+  c.telefono=$("mTel").value.trim(); c.email=$("mMail").value.trim(); c.direccion=$("mDir").value.trim();
+  c.notas=$("mNot").value.trim();
+  return c;
+}
 function nuevoCliente(){
   modal("Nuevo cliente",
-    `<div class="f"><label>Nombre *</label><input id="mNom" placeholder="Ángel Vásquez"></div>
-     <div class="fgrid" style="margin-top:10px">
-       <div class="f"><label>Teléfono</label><input id="mTel" placeholder="Opcional"></div>
-       <div class="f"><label>Email</label><input id="mMail" placeholder="Opcional"></div>
-     </div>
-     <div class="f" style="margin-top:10px"><label>Notas</label><textarea id="mNot" placeholder="Opcional"></textarea></div>
-     <p class="tiny muted" style="margin-top:10px">Solo el nombre es obligatorio. Todo lo demás se puede completar después.</p>`,
+    formCliente()+`<p class="tiny muted" style="margin-top:10px">Solo el nombre es obligatorio. Todo lo demás se puede completar después.</p>`,
     `<button class="btn sec" onclick="closeModal()">Cancelar</button>
-     <button class="btn acc" onclick="saveCliente()">Crear cliente</button>`);
+     <button class="btn acc" onclick="saveCliente()">Crear cliente</button>`, true);
   $("mNom").addEventListener("keydown",ev=>{if(ev.key==="Enter")saveCliente()});
 }
 function saveCliente(){
-  const n = $("mNom").value.trim();
-  if(!n){ toast("Escribe al menos el nombre"); return; }
-  const c = {id:uid(), nombre:n, telefono:$("mTel").value.trim(), email:$("mMail").value.trim(),
-             notas:$("mNot").value.trim(), creado:today()};
-  DB.clientes.unshift(c); state.cli=c.id; state.exp=null;
+  if(!$("mNom").value.trim()){ toast("Escribe al menos el nombre"); return; }
+  const c = leerFormCliente({id:uid(), creado:today()});
+  DB.clientes.unshift(c); state.cli=c.id; state.exp=null; state.ctab="exp";
   closeModal(true); renderAll(); toast("Cliente creado");
 }
 function editarCliente(id){
   const c = cliente(id); if(!c) return;
-  modal("Editar cliente",
-    `<div class="f"><label>Nombre *</label><input id="mNom" value="${esc(c.nombre)}"></div>
-     <div class="fgrid" style="margin-top:10px">
-       <div class="f"><label>Teléfono</label><input id="mTel" value="${esc(c.telefono||"")}"></div>
-       <div class="f"><label>Email</label><input id="mMail" value="${esc(c.email||"")}"></div>
-     </div>
-     <div class="f" style="margin-top:10px"><label>Notas</label><textarea id="mNot">${esc(c.notas||"")}</textarea></div>`,
+  modal("Editar cliente", formCliente(c),
     `<button class="btn sec" style="margin-right:auto;color:var(--danger)" onclick="borrarCliente('${id}')">Eliminar</button>
      <button class="btn sec" onclick="closeModal()">Cancelar</button>
-     <button class="btn acc" onclick="updCliente('${id}')">Guardar</button>`);
+     <button class="btn acc" onclick="updCliente('${id}')">Guardar</button>`, true);
 }
 function updCliente(id){
   const c = cliente(id);
-  const n = $("mNom").value.trim(); if(!n){toast("El nombre no puede quedar vacío");return;}
-  c.nombre=n; c.telefono=$("mTel").value.trim(); c.email=$("mMail").value.trim(); c.notas=$("mNot").value.trim();
+  if(!$("mNom").value.trim()){ toast("El nombre no puede quedar vacío"); return; }
+  leerFormCliente(c);
   closeModal(true); renderAll(); toast("Cliente actualizado");
 }
 function borrarCliente(id){
@@ -1359,9 +1690,12 @@ function borrarExpediente(id){
 }
 function convertirFactura(id){
   const e = expediente(id); if(!e) return;
-  if(!confirm("Convertir esta cotización en factura?\n\nEsto marca el expediente como aprobado y habilita el registro de abonos contra la factura.")) return;
+  // Se factura la cotización que se está viendo (o la activa si no hay ninguna abierta).
+  const q = curCot(e);
+  if(!confirm(`¿Convertir la cotización ${q.numero} (${money(totalCotDe(q))}) en factura?\n\nEsto marca el expediente como aprobado y habilita el registro de abonos contra la factura.`)) return;
   const s = DB.settings;
-  e.factura = {activa:true, numero:"FAC-"+String(s.contador).padStart(4,"0"), fecha:today()};
+  e.cotActiva = q.id;
+  e.factura = {activa:true, numero:"FAC-"+String(s.contador).padStart(4,"0"), fecha:today(), cotId:q.id};
   s.contador++;
   if(e.estado==="Prospecto"||e.estado==="Cotizado") e.estado="Aprobado";
   if(!e.aprobadoEn) e.aprobadoEn = today();
@@ -1430,8 +1764,8 @@ function syncCot(e, i){
     const d = real===null?null:real-(Number(l.monto)||0);
     $("d-"+i).innerHTML = varCell(d)+`<button onclick="delLinea('${e.id}',${i})" title="Eliminar" style="margin-left:6px;color:var(--faint);opacity:.5">✕</button>`;
   }
-  const tc=totalCot(e), tr=totalReal(e);
-  const esFact = e.factura && e.factura.activa;
+  const q=curCot(e), tc=totalCotDe(q), tr=totalRealDe(q);
+  const esFact = esFacturaDe(e,q);
   if($("tCot"))   $("tCot").textContent   = money(tc);
   if($("tReal"))  $("tReal").textContent  = money(tr);
   if($("tVar"))   $("tVar").innerHTML     = varCell(tr-tc);
@@ -1614,7 +1948,7 @@ function nuevaPlantilla(){
 /* ================= PAGOS ================= */
 function nuevoPago(id){
   const e = expediente(id), bal = balance(e);
-  const conceptos = (curCot(e).lineas||[]).map(l=>`<option value="${esc(l.concepto)}">`).join("");
+  const conceptos = (cotBase(e).lineas||[]).map(l=>`<option value="${esc(l.concepto)}">`).join("");
   modal("Registrar abono",
     `<div class="fgrid">
        <div class="f"><label>Monto *</label><input id="mMonto" inputmode="decimal" placeholder="0.00" onfocus="rawFocus(this)" onblur="fmtBlur(this)"></div>
@@ -2036,28 +2370,7 @@ function importar(inp){
 }
 
 /* ================= IMPRESIÓN ================= */
-function imprimir(id){
-  const e = expediente(id), c = cliente(e.clienteId), s = DB.settings;
-  const esFact = e.factura && e.factura.activa;
-  const L = curCot(e).lineas||[];
-  const tot = esFact ? totalReal(e) : totalCot(e);
-  const tp = totalPag(e), bal = tot - tp;
-  const num = esFact ? e.factura.numero : curCot(e).numero;
-  const fecha = esFact ? e.factura.fecha : curCot(e).fecha;
-  const vence = new Date(Date.parse(fecha)+ s.validez*864e5).toISOString().slice(0,10);
-
-  const logo = s.logo
-    ? `<img src="${s.logo}" style="height:56px;width:auto;object-fit:contain">`
-    : `<img src="${LOGO_DEF}" style="height:52px;width:auto;object-fit:contain">`;
-
-  const filas = L.map(l=>{
-    const monto = esFact ? ((l.real===null||l.real==="")?Number(l.monto)||0:Number(l.real)||0) : (Number(l.monto)||0);
-    return `<tr><td>${esc(l.concepto)}</td><td class="n">${money(monto)}</td></tr>`;
-  }).join("");
-
-  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
-<title>${esFact?"Factura":"Cotización"} ${esc(num)} — ${esc(e.titulo)}</title>
-<style>
+const PRINT_CSS = `
   @page{size:Letter;margin:11mm 15mm}
   *{box-sizing:border-box;margin:0;padding:0}
   body{font:12px/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#141418;background:#fff}
@@ -2101,7 +2414,31 @@ function imprimir(id){
                   font:600 13px Helvetica,Arial;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.2)}
   .noprint button.g{background:#fff;color:#141418;border:1px solid #ddd}
   @media print{.noprint{display:none}body{padding:0}}
-</style></head><body>
+`;
+
+function imprimir(id){
+  const e = expediente(id), c = cliente(e.clienteId), s = DB.settings;
+  // Imprime la cotización que se está viendo; solo la facturada sale como FACTURA.
+  const q = curCot(e), esFact = esFacturaDe(e,q);
+  const L = q.lineas||[];
+  const tot = esFact ? totalRealDe(q) : totalCotDe(q);
+  const tp = (esFact || q.id===cotBase(e).id) ? totalPag(e) : 0, bal = tot - tp;
+  const num = esFact ? e.factura.numero : q.numero;
+  const fecha = esFact ? e.factura.fecha : q.fecha;
+  const vence = new Date(Date.parse(fecha)+ s.validez*864e5).toISOString().slice(0,10);
+
+  const logo = s.logo
+    ? `<img src="${s.logo}" style="height:56px;width:auto;object-fit:contain">`
+    : `<img src="${LOGO_DEF}" style="height:52px;width:auto;object-fit:contain">`;
+
+  const filas = L.map(l=>{
+    const monto = esFact ? ((l.real===null||l.real==="")?Number(l.monto)||0:Number(l.real)||0) : (Number(l.monto)||0);
+    return `<tr><td>${esc(l.concepto)}</td><td class="n">${money(monto)}</td></tr>`;
+  }).join("");
+
+  const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
+<title>${esFact?"Factura":"Cotización"} ${esc(num)} — ${esc(e.titulo)}</title>
+<style>${PRINT_CSS}</style></head><body>
 <div class="noprint">
   <button class="g" onclick="window.close()">Cerrar</button>
   <button onclick="window.print()">Guardar como PDF</button>
@@ -2121,7 +2458,7 @@ function imprimir(id){
     <div class="box">
       <div class="lbl">Cliente</div>
       <div class="big">${esc(c?c.nombre:"—")}</div>
-      <div class="sm">${[c&&c.telefono, c&&c.email].filter(Boolean).map(esc).join(" · ")||"&nbsp;"}</div>
+      <div class="sm">${[c&&c.documento&&((c.tipo==="Empresa"?"RNC ":"Cédula ")+c.documento), c&&c.telefono, c&&c.email].filter(Boolean).map(esc).join(" · ")||"&nbsp;"}</div>
     </div>
     <div class="box">
       <div class="lbl">Unidad</div>
