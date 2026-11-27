@@ -88,6 +88,8 @@ svg{display:block}
 #loginBrand .bfoot{position:relative;font-size:12.5px;color:rgba(255,255,255,.5)}
 #loginForm{display:flex;align-items:center;justify-content:center;background:var(--bg)}
 #loginCard{width:360px}
+.nube{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px;background:#9a9aa2}
+.nube.ok{background:oklch(0.68 0.16 150)}.nube.pend{background:oklch(0.78 0.15 80)}.nube.err{background:oklch(0.6 0.2 25)}
 #loginLogo img{height:30px;width:auto}
 .lg-h{font-family:var(--display);font-size:26px;font-weight:700;letter-spacing:-.5px;margin-top:16px}
 .lg-sub{color:var(--muted);font-size:14px;margin-top:5px;margin-bottom:26px}
@@ -501,7 +503,7 @@ header{height:62px;flex:none;display:flex;align-items:center;gap:22px;padding:0 
     </nav>
     <div class="hdspacer"></div>
     <div class="userpill">
-      <div class="txt"><b id="usrNom"></b><span>Administrador</span></div>
+      <div class="txt"><b id="usrNom"></b><span><i id="nubeEst" class="nube"></i>Administrador</span></div>
       <div class="av" id="usrAv">M</div>
     </div>
     <button class="btn-salir" onclick="salir()" title="Cerrar sesión">Salir</button>
@@ -567,21 +569,26 @@ header{height:62px;flex:none;display:flex;align-items:center;gap:22px;padding:0 
 "use strict";
 
 /* ============================================================
-   ACCESO — configúralo aquí antes de publicar el archivo.
-
-   Escribe entre las comillas el usuario y la clave que tendrá
-   quien use la aplicación. Ejemplo:
-
-       const ACCESO = { user: "angel", pass: "tucson2026" };
-
-   Con esto la aplicación SOLO pide entrar: nadie puede crear
-   usuarios nuevos. Si los dejas vacíos, la primera persona que
-   abra la aplicación en su computadora crea su propio acceso.
+   NUBE — proyecto Firebase "mia-rd".
+   Esta configuración es pública por diseño (identifica el proyecto,
+   no da acceso). La seguridad está en:
+     · Authentication: solo entran usuarios creados en la consola
+       (el auto-registro está desactivado).
+     · Reglas de Firestore: además, el usuario debe tener un documento
+       en la colección "miembros" con su UID (se crea desde la consola).
    ============================================================ */
-const ACCESO = { user: "miard", pass: "miard9000" };
+const FB_CONFIG = {
+  apiKey: "AIzaSyA_WQI7O53E1TIvExP8WYrODbe5007oNOs",
+  authDomain: "mia-rd.firebaseapp.com",
+  projectId: "mia-rd",
+  storageBucket: "mia-rd.firebasestorage.app",
+  messagingSenderId: "1035078252326",
+  appId: "1:1035078252326:web:02c5d3772aca0cb48073e7"
+};
+const FB_VER = "10.14.1";
 
 /* Versión de la aplicación — se muestra abajo. Súbela en cada actualización. */
-const VERSION = "v1.1";
+const VERSION = "v2.0";
 
 /* ================= LOGO ================= */
 /* Logo oficial MIA-RD (wordmark recortado del PDF original, fondo transparente).
@@ -685,6 +692,7 @@ function migrar(db){
 let avisoEspacio = 0;
 function save(){
   if(DATOS_BLOQUEADOS) return;
+  programarSubida();
   const txt = JSON.stringify(DB);
   try{ localStorage.setItem(KEY, txt); return; }catch(e){}
   // Sin espacio: se sacrifica la copia anterior antes que los datos actuales.
@@ -846,83 +854,388 @@ document.addEventListener("keydown",e=>{
 // Un solo listener (antes se agregaba uno nuevo cada vez que se abría una ventana).
 $("modal").addEventListener("input", ()=>{ if(!$("modal").dataset.auto) modalDirty = true; });
 
-/* ================= ACCESO =================
-   La primera vez que se abre, cada quien define su propio usuario y clave.
-   Así no hay una contraseña por defecto escrita en el código publicado. */
-/* Si ACCESO viene definido en el archivo, esas son las credenciales
-   y la pantalla de "crear acceso" nunca aparece. */
-function accesoFijo(){ return !!(ACCESO.user && ACCESO.pass); }
-function credenciales(){ return accesoFijo() ? ACCESO : DB.settings; }
-function configurado(){ const c = credenciales(); return !!(c.user && c.pass); }
+/* ================= NUBE (Firebase) =================
+   Estructura en Firestore:
+     miard/main                       → ajustes + plantillas (sin logo ni claves)
+     miard/logo                       → { data: logo en base64 | null }
+     miard/main/clientes/{id}         → un documento por cliente
+     miard/main/expedientes/{id}      → un documento por expediente (cotizaciones, pagos, factura…)
+   El resto de la app no cambia: modifica DB y llama save().
+   save() guarda una copia en este navegador y programa la subida de
+   SOLO lo que cambió. Los cambios de otros dispositivos llegan en vivo. */
+let FB = null;
+const NUBE = {
+  activa:false, usuario:null, unsub:[], cola:null, subiendo:false, otraVez:false,
+  base:{cfg:"", logo:"", clientes:new Map(), expedientes:new Map()},  // lo último que coincide con la nube
+  renderPend:false
+};
 
-function renderLogin(){
-  const nuevo = !configurado();
+async function cargarFirebase(){
+  if(FB) return FB;
+  const base = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
+  const [a, au, fs] = await Promise.all([
+    import(base+"firebase-app.js"), import(base+"firebase-auth.js"), import(base+"firebase-firestore.js")
+  ]);
+  const app = a.initializeApp(FB_CONFIG);
+  const auth = au.getAuth(app);
+  let db;
+  try{ db = fs.initializeFirestore(app, {localCache: fs.persistentLocalCache({tabManager: fs.persistentMultipleTabManager()})}); }
+  catch(e){ db = fs.getFirestore(app); }
+  FB = {app, auth, db, au, fs};
+  return FB;
+}
+/* En localhost se trabaja contra "pruebas": nunca se tocan los datos reales. */
+const RAIZ = /^(localhost|127.0.0.1|[::1])$/.test(location.hostname) ? "pruebas" : "miard";
+const refMain  = ()=> FB.fs.doc(FB.db, RAIZ, "main");
+const refLogo  = ()=> FB.fs.doc(FB.db, RAIZ, "logo");
+const refCol   = c => FB.fs.collection(FB.db, RAIZ, "main", c);
+const refItem  = (c,id) => FB.fs.doc(FB.db, RAIZ, "main", c, id);
+
+/* JSON con las claves ordenadas: sirve para comparar sin falsos cambios. */
+function canon(v){
+  if(Array.isArray(v)) return "["+v.map(canon).join(",")+"]";
+  if(v && typeof v==="object"){
+    return "{"+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+":"+canon(v[k])).join(",")+"}";
+  }
+  return JSON.stringify(v===undefined?null:v);
+}
+const limpio = o => JSON.parse(JSON.stringify(o));   // Firestore no acepta undefined
+const PRIVADOS = ["user","pass","sesionHasta","logo"];
+function cfgNube(){
+  const s = {...DB.settings}; PRIVADOS.forEach(k=>delete s[k]);
+  return limpio({v:DB.v||1, settings:s, plantillas:DB.plantillas||[]});
+}
+const idValido = id => typeof id==="string" && id && !id.includes("/") && id!=="." && id!=="..";
+
+/* ---------- Subida ---------- */
+function programarSubida(){
+  if(!NUBE.activa) return;
+  clearTimeout(NUBE.cola);
+  NUBE.cola = setTimeout(subirCambios, 700);
+  estadoNube("pend");
+}
+async function subirCambios(){
+  if(!NUBE.activa) return false;
+  if(NUBE.subiendo){ NUBE.otraVez = true; return true; }
+  NUBE.subiendo = true;
+  const {fs} = FB, ops = [], b = NUBE.base;
+  try{
+    const cfg = cfgNube(), cc = canon(cfg);
+    if(cc!==b.cfg){ ops.push(w=>w.set(refMain(), cfg)); b.cfg = cc; }
+    const lg = DB.settings.logo || null, lc = canon(lg);
+    if(lc!==b.logo){ ops.push(w=>w.set(refLogo(), {data:lg})); b.logo = lc; }
+    for(const col of ["clientes","expedientes"]){
+      const mapa = b[col], vistos = new Set();
+      for(const x of DB[col]){
+        if(!idValido(x.id)) x.id = uid();
+        vistos.add(x.id);
+        const d = limpio(x), c = canon(d);
+        if(mapa.get(x.id)!==c){ ops.push(w=>w.set(refItem(col,x.id), d)); mapa.set(x.id,c); }
+      }
+      for(const id of [...mapa.keys()]) if(!vistos.has(id)){ ops.push(w=>w.delete(refItem(col,id))); mapa.delete(id); }
+    }
+    // Lotes de máximo 400 operaciones (el límite de Firestore es 500).
+    for(let i=0;i<ops.length;i+=400){
+      const w = fs.writeBatch(FB.db);
+      ops.slice(i,i+400).forEach(f=>f(w));
+      await w.commit();
+    }
+    estadoNube("ok");
+    return true;
+  }catch(err){
+    console.error("Nube:", err);
+    // Se olvida la base para reintentar todo en el próximo guardado.
+    NUBE.base = {cfg:"", logo:"", clientes:new Map(), expedientes:new Map()};
+    estadoNube("error", err);
+    clearTimeout(NUBE.cola); NUBE.cola = setTimeout(subirCambios, 15000);
+    return false;
+  }finally{
+    NUBE.subiendo = false;
+    if(NUBE.otraVez){ NUBE.otraVez = false; subirCambios(); }
+  }
+}
+
+/* ---------- Cambios que llegan de otros dispositivos ---------- */
+function escucharNube(){
+  const {fs} = FB, b = NUBE.base;
+  NUBE.unsub.push(fs.onSnapshot(refMain(), snap=>{
+    if(snap.metadata.hasPendingWrites || !snap.exists()) return;
+    const d = snap.data(), c = canon(d);
+    if(c===b.cfg) return;
+    if(canon(cfgNube())!==b.cfg) return;          // hay cambios locales sin subir: ganan los locales
+    const loc = DB.settings;
+    DB.settings = {...d.settings};
+    PRIVADOS.forEach(k=>{ if(k in loc) DB.settings[k] = loc[k]; });
+    DB.settings.contador = Math.max(Number(loc.contador)||1, Number(d.settings.contador)||1);
+    DB.plantillas = d.plantillas || [];
+    b.cfg = canon(cfgNube());
+    trasCambioRemoto();
+  }, errNube));
+  NUBE.unsub.push(fs.onSnapshot(refLogo(), snap=>{
+    if(snap.metadata.hasPendingWrites || !snap.exists()) return;
+    const lg = snap.data().data || null, c = canon(lg);
+    if(c===b.logo || canon(DB.settings.logo||null)!==b.logo) return;
+    DB.settings.logo = lg; b.logo = c;
+    paintLogos();
+  }, errNube));
+  for(const col of ["clientes","expedientes"]){
+    NUBE.unsub.push(fs.onSnapshot(refCol(col), qs=>{
+      let cambio = false;
+      const mapa = b[col], arr = DB[col];
+      qs.docChanges().forEach(ch=>{
+        if(ch.doc.metadata.hasPendingWrites) return;
+        const id = ch.doc.id, i = arr.findIndex(x=>x.id===id);
+        if(ch.type==="removed"){
+          if(mapa.has(id)){ mapa.delete(id); if(i>-1){ arr.splice(i,1); cambio = true; } }
+          return;
+        }
+        const d = ch.doc.data(), c = canon(d);
+        if(c===mapa.get(id)) return;                                    // es lo mismo que ya tenemos
+        if(i>-1 && mapa.has(id) && canon(arr[i])!==mapa.get(id)) return; // editado aquí y sin subir aún
+        if(i>-1) arr[i] = d; else arr.push(d);
+        mapa.set(id, c); cambio = true;
+      });
+      if(cambio) trasCambioRemoto();
+    }, errNube));
+  }
+}
+function errNube(err){ console.error("Nube (escucha):", err); estadoNube("error", err); }
+
+function trasCambioRemoto(){
+  migrar(DB);
+  if(state.exp && !expediente(state.exp)){ state.exp = null; state.cotOpen = null; }
+  if(state.cli && !DB.clientes.find(c=>c.id===state.cli)) state.cli = null;
+  if(escribiendo()){ NUBE.renderPend = true; return; }   // no interrumpir a quien está tecleando
+  renderAll(); paintLogos();
+}
+function escribiendo(){
+  const a = document.activeElement;
+  return !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $("app").contains(a));
+}
+document.addEventListener("focusout", ()=>{
+  setTimeout(()=>{ if(NUBE.renderPend && !escribiendo()){ NUBE.renderPend = false; renderAll(); } }, 60);
+});
+
+/* Indicador en el encabezado: verde = al día, ámbar = guardando, rojo = problema. */
+function estadoNube(e, err){
+  const el = $("nubeEst"); if(!el) return;
+  const off = !navigator.onLine;
+  const t = e==="error" ? (err && err.code==="permission-denied" ? "Sin permiso en la nube" : "Error al sincronizar")
+          : off ? "Sin conexión · se guarda aquí y se sube al volver"
+          : e==="pend" ? "Guardando en la nube…" : "Guardado en la nube";
+  el.className = "nube "+(e==="error"?"err":off||e==="pend"?"pend":"ok");
+  el.title = t;
+  if(e==="error" && err && err.code==="permission-denied") toast("Tu usuario no tiene permiso para guardar en la nube");
+}
+window.addEventListener("online",  ()=>estadoNube("ok"));
+window.addEventListener("offline", ()=>estadoNube("pend"));
+
+/* ---------- Primera carga desde la nube ---------- */
+async function abrirNube(){
+  const {fs} = FB, uidU = FB.auth.currentUser.uid;
+  // 1) ¿Este usuario está autorizado?
+  let miembro;
+  try{ miembro = await fs.getDoc(fs.doc(FB.db, "miembros", uidU)); }
+  catch(e){ if(e.code==="permission-denied") miembro = null; else throw e; }
+  if(!miembro || !miembro.exists()) throw {code:"no-miembro"};
+
+  // 2) ¿La nube ya tiene datos? Esto se pregunta AL SERVIDOR: si no hay
+  //    conexión no se decide nada, para no subir datos viejos encima de otros.
+  let main, desdeServidor = true;
+  try{ main = await fs.getDocFromServer(refMain()); }
+  catch(e){
+    if(e.code==="permission-denied") throw e;
+    desdeServidor = false;
+    try{ main = await fs.getDocFromCache(refMain()); }catch(_){ main = null; }
+    if(!main || !main.exists()) throw {code:"sin-conexion"};
+  }
+
+  const local = DB;
+  const tieneLocal = (local.clientes||[]).length + (local.expedientes||[]).length > 0;
+
+  if(!main.exists() && desdeServidor){
+    // Nube vacía → se sube lo que hay en esta computadora (o el arranque en blanco).
+    if(tieneLocal){
+      const ok = await preguntarSubida(local);
+      if(!ok) throw {code:"cancelado"};
+    }
+    try{ localStorage.setItem(KEY+"_antesNube", JSON.stringify(local)); }catch(_){}
+    NUBE.base = {cfg:"", logo:"", clientes:new Map(), expedientes:new Map()};
+    NUBE.activa = true;
+    if(!(await subirCambios())) throw {code:"subida"};
+  } else {
+    // La nube manda. Antes, se guarda aparte lo que había en esta computadora.
+    if(tieneLocal){ try{ if(!localStorage.getItem(KEY+"_antesNube")) localStorage.setItem(KEY+"_antesNube", JSON.stringify(local)); }catch(_){} }
+    const lee = r => desdeServidor ? fs.getDocsFromServer(r) : fs.getDocsFromCache(r);
+    const [qc, qe] = await Promise.all([lee(refCol("clientes")), lee(refCol("expedientes"))]);
+    let lg = null;
+    try{ const s = await (desdeServidor ? fs.getDocFromServer(refLogo()) : fs.getDocFromCache(refLogo())); if(s.exists()) lg = s.data().data || null; }catch(_){}
+    const d = main.data();
+    const nuevo = {
+      v: d.v || 1,
+      settings: {...d.settings, logo: lg},
+      plantillas: d.plantillas || [],
+      clientes: qc.docs.map(x=>x.data()),
+      expedientes: qe.docs.map(x=>x.data())
+    };
+    const b = {cfg:"", logo:canon(lg), clientes:new Map(), expedientes:new Map()};
+    nuevo.clientes.forEach(x=>b.clientes.set(x.id, canon(x)));
+    nuevo.expedientes.forEach(x=>b.expedientes.set(x.id, canon(x)));
+    DB = nuevo;
+    b.cfg = canon(cfgNube());
+    NUBE.base = b;
+    migrar(DB);            // si completa campos, la diferencia se sube sola
+    NUBE.activa = true;
+  }
+  escucharNube();
+  estadoNube(navigator.onLine ? "ok" : "pend");
+}
+
+function preguntarSubida(local){
+  return new Promise(res=>{
+    $("loginCard").innerHTML = `
+      <div id="loginLogo"></div>
+      <div class="lg-h">Pasar tus datos a la nube</div>
+      <div class="lg-sub" style="line-height:1.6">Esta computadora tiene datos guardados y la nube está vacía:</div>
+      <div style="border:1px solid var(--line);border-radius:10px;padding:12px 14px;line-height:1.8;font-size:14px">
+        • <b>${local.clientes.length}</b> clientes<br>• <b>${local.expedientes.length}</b> expedientes<br>
+        • <b>${(local.plantillas||[]).length}</b> plantillas</div>
+      <p class="tiny muted" style="margin-top:12px;line-height:1.6">Se subirán tal cual. Desde ese momento podrás entrar desde
+        cualquier dispositivo. En esta computadora queda una copia de seguridad.</p>
+      <button class="btn acc" id="lgSubir" style="width:100%;margin-top:16px;padding:14px">Subir mis datos</button>
+      <button class="btn sec" id="lgNo" style="width:100%;margin-top:8px">Ahora no</button>`;
+    paintLogos();
+    $("lgSubir").onclick = ()=>{ $("loginCard").innerHTML = `<div class="lg-h">Subiendo…</div><div class="lg-sub">No cierres esta ventana.</div>`; res(true); };
+    $("lgNo").onclick = ()=>res(false);
+  });
+}
+
+function cerrarNube(){
+  NUBE.unsub.forEach(f=>{ try{ f(); }catch(_){} });
+  NUBE.unsub = []; NUBE.activa = false; clearTimeout(NUBE.cola);
+  NUBE.base = {cfg:"", logo:"", clientes:new Map(), expedientes:new Map()};
+}
+
+/* ================= ACCESO =================
+   Usuario y clave de Firebase. Las cuentas se crean SOLO desde la consola
+   de Firebase (Authentication → Usuarios) y se autorizan en Firestore
+   (colección "miembros", documento con el UID del usuario). */
+function renderLogin(msg){
   $("loginCard").innerHTML = `
     <div id="loginLogo"></div>
-    ${nuevo ? `
-      <div class="lg-h">Crea tu acceso</div>
-      <div class="lg-sub">Define el usuario y la clave para esta computadora.</div>
-      <div class="f"><label>Usuario</label>
-        <input id="lgUser" autocomplete="off" placeholder="Tu nombre" onkeydown="if(event.key==='Enter')$('lgPass').focus()"></div>
-      <div class="f" style="margin-top:12px"><label>Clave</label>
-        <input id="lgPass" type="password" placeholder="••••••" onkeydown="if(event.key==='Enter')$('lgPass2').focus()"></div>
-      <div class="f" style="margin-top:12px"><label>Repetir clave</label>
-        <input id="lgPass2" type="password" placeholder="••••••" onkeydown="if(event.key==='Enter')doSetup()"></div>
-      <button class="btn acc" style="width:100%;margin-top:18px" onclick="doSetup()">Crear acceso</button>
-      <p class="tiny muted" style="text-align:center;margin-top:16px;line-height:1.6">
-        Tus datos se guardan solo en esta computadora.<br>Nadie más los ve, ni siquiera desde la misma dirección web.</p>
-    ` : `
-      <div class="lg-h">Bienvenido</div>
-      <div class="lg-sub">Ingresa tus credenciales para continuar.</div>
-      <div class="f"><label>Usuario</label>
-        <input id="lgUser" autocomplete="off" value="${esc(accesoFijo()?"":DB.settings.user)}" onkeydown="if(event.key==='Enter')$('lgPass').focus()"></div>
-      <div class="f" style="margin-top:12px"><label>Clave</label>
-        <input id="lgPass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"></div>
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px">
-        <label class="lg-check"><input type="checkbox" id="lgRem" checked> Recordarme</label>
-        <span style="font-size:12.5px;color:var(--accent);cursor:pointer" onclick="toast('Abre el archivo con el Bloc de notas para ver o cambiar la clave.')">¿Olvidaste tu clave?</span>
-      </div>
-      <button class="btn acc" style="width:100%;margin-top:22px;padding:14px;font-size:15px" onclick="doLogin()">Entrar</button>
-    `}`;
+    <div class="lg-h">Bienvenido</div>
+    <div class="lg-sub">Entra con tu correo y tu clave.</div>
+    ${msg?`<div style="background:oklch(0.96 0.03 25);color:oklch(0.45 0.15 25);border-radius:8px;padding:9px 12px;font-size:13px;margin:-12px 0 16px;line-height:1.5">${msg}</div>`:""}
+    <div class="f"><label>Correo</label>
+      <input id="lgUser" type="email" autocomplete="username" onkeydown="if(event.key==='Enter')$('lgPass').focus()"></div>
+    <div class="f" style="margin-top:12px"><label>Clave</label>
+      <input id="lgPass" type="password" autocomplete="current-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px">
+      <label class="lg-check"><input type="checkbox" id="lgRem" checked> Recordarme</label>
+      <span style="font-size:12.5px;color:var(--accent);cursor:pointer" onclick="olvideClave()">¿Olvidaste tu clave?</span>
+    </div>
+    <button class="btn acc" id="lgBtn" style="width:100%;margin-top:22px;padding:14px;font-size:15px" onclick="doLogin()">Entrar</button>`;
   paintLogos();
-  setTimeout(()=>{ const f=$(nuevo?"lgUser":"lgPass"); if(f)f.focus(); },50);
+  setTimeout(()=>{ const f=$("lgUser"); if(f)f.focus(); },50);
+}
+function pantallaCargando(t){
+  $("loginCard").innerHTML = `<div id="loginLogo"></div><div class="lg-h">${esc(t||"Cargando…")}</div>
+    <div class="lg-sub">Un momento.</div>`;
+  paintLogos();
+}
+const MSG_AUTH = {
+  "auth/invalid-credential":"Correo o clave incorrectos.",
+  "auth/wrong-password":"Correo o clave incorrectos.",
+  "auth/user-not-found":"Correo o clave incorrectos.",
+  "auth/invalid-email":"Ese correo no es válido.",
+  "auth/too-many-requests":"Demasiados intentos. Espera unos minutos o cambia la clave con «¿Olvidaste tu clave?».",
+  "auth/network-request-failed":"Sin conexión a internet.",
+  "auth/user-disabled":"Este usuario está desactivado.",
+  "no-miembro":"Tu usuario existe pero todavía no tiene acceso a los datos. Pide al administrador que lo autorice.",
+  "sin-conexion":"Necesitas conexión a internet para entrar la primera vez en este dispositivo.",
+  "cancelado":"No se subió nada. Tus datos siguen solo en esta computadora.",
+  "subida":"No se pudieron subir los datos. Revisa la conexión e inténtalo de nuevo.",
+  "sdk":"No se pudo cargar el servicio en la nube. Revisa la conexión y recarga la página."
+};
+const msgErr = e => MSG_AUTH[e && e.code] || ("No se pudo entrar"+(e && e.code ? " ("+e.code+")" : "")+".");
+
+async function doLogin(){
+  const email = $("lgUser").value.trim(), p = $("lgPass").value;
+  if(!email || !p){ toast("Escribe tu correo y tu clave"); return; }
+  const btn = $("lgBtn"); btn.disabled = true; btn.textContent = "Entrando…";
+  try{
+    await cargarFirebase();
+    const {au, auth} = FB;
+    await au.setPersistence(auth, $("lgRem").checked ? au.browserLocalPersistence : au.browserSessionPersistence);
+    await au.signInWithEmailAndPassword(auth, email, p);
+    // onAuthStateChanged continúa la entrada.
+  }catch(e){
+    console.error(e);
+    renderLogin(esc(msgErr(e)));
+    $("lgUser").value = email;
+  }
+}
+async function olvideClave(){
+  const email = ($("lgUser") && $("lgUser").value.trim()) || "";
+  if(!email){ toast("Escribe tu correo arriba y vuelve a tocar «¿Olvidaste tu clave?»"); return; }
+  try{
+    await cargarFirebase();
+    await FB.au.sendPasswordResetEmail(FB.auth, email);
+    toast("Si el correo está registrado, te llegará un enlace para cambiar la clave");
+  }catch(e){ toast(msgErr(e)); }
+}
+async function cambiarClave(){
+  try{
+    await FB.au.sendPasswordResetEmail(FB.auth, FB.auth.currentUser.email);
+    toast("Te enviamos un enlace a "+FB.auth.currentUser.email+" para cambiar la clave");
+  }catch(e){ toast(msgErr(e)); }
 }
 
-function doSetup(){
-  const u=$("lgUser").value.trim(), p=$("lgPass").value, p2=$("lgPass2").value;
-  if(!u){ toast("Escribe un usuario"); return; }
-  if(p.length<4){ toast("La clave debe tener al menos 4 caracteres"); return; }
-  if(p!==p2){ toast("Las claves no coinciden"); return; }
-  DB.settings.user=u; DB.settings.pass=p; save();
-  entrar();
-}
-function doLogin(){
-  const u=$("lgUser").value.trim(), p=$("lgPass").value, c=credenciales();
-  if(u===c.user && p===c.pass) entrar();
-  else toast("Usuario o clave incorrectos");
+let entrando = false;
+async function alCambiarSesion(user){
+  if(!user){
+    cerrarNube();
+    $("app").style.display = "none"; $("login").style.display = "flex";
+    renderLogin(); return;
+  }
+  if(entrando || NUBE.activa) return;
+  entrando = true;
+  pantallaCargando("Cargando tus datos…");
+  try{
+    NUBE.usuario = user;
+    await abrirNube();
+    entrar();
+  }catch(e){
+    console.error(e);
+    cerrarNube();
+    const m = msgErr(e);
+    try{ await FB.au.signOut(FB.auth); }catch(_){}
+    renderLogin(esc(m));
+  }finally{ entrando = false; }
 }
 
-/* La sesión sobrevive al refresco de la página y al cierre del navegador.
-   Se renueva con cada entrada y caduca a los 7 días sin usarse. */
-function sesionActiva(){
-  const h = DB.settings.sesionHasta;
-  return !!(h && Date.parse(h) > Date.now());
-}
 function entrar(){
-  const rem = $("lgRem") ? $("lgRem").checked : true;
-  DB.settings.sesionHasta = new Date(Date.now() + (rem?7*864e5:12*36e5)).toISOString();
-  save();
   $("login").style.display = "none";
   $("app").style.display = "grid";
   boot();
 }
-function salir(){
-  if(!confirm("¿Cerrar sesión?\n\nTus datos quedan guardados en esta computadora.")) return;
-  DB.settings.sesionHasta = null; save();
-  state.cli=null; state.exp=null; state.exp=null; state.view="ops"; state.tab="cot";
-  $("app").style.display = "none";
-  $("login").style.display = "flex";
-  renderLogin();
+async function salir(){
+  if(!confirm("¿Cerrar sesión?")) return;
+  await subirCambios();
+  state.cli=null; state.exp=null; state.cotOpen=null; state.view="ops"; state.tab="cot";
+  cerrarNube();
+  await FB.au.signOut(FB.auth);   // alCambiarSesion muestra el login
+}
+function usuarioNombre(){
+  const u = FB && FB.auth.currentUser;
+  return u ? (u.displayName || u.email || "") : "";
+}
+
+async function iniciar(){
+  pantallaCargando();
+  try{ await cargarFirebase(); }
+  catch(e){ console.error(e); renderLogin(esc(MSG_AUTH.sdk)); return; }
+  FB.au.onAuthStateChanged(FB.auth, alCambiarSesion);
 }
 
 /* ================= RENDER ================= */
@@ -2283,16 +2596,13 @@ function openAjustes(){
        <div class="f"><label>Email</label><input id="sMail" value="${esc(s.email)}"></div>
        <div class="f"><label>RNC</label><input id="sRnc" value="${esc(s.rnc)}"></div>
        <div class="f"><label>Validez (días)</label><input id="sVal" type="number" value="${s.validez}"></div>
-       ${accesoFijo()?`
        <div class="f" style="grid-column:1/-1">
          <label>Acceso</label>
-         <div class="tiny muted" style="border:1px solid var(--line);border-radius:8px;padding:9px 11px;line-height:1.5">
-           Usuario <b>${esc(ACCESO.user)}</b>. La clave está fijada en el archivo de la aplicación
-           y solo se puede cambiar desde ahí.
+         <div class="tiny muted" style="border:1px solid var(--line);border-radius:8px;padding:9px 11px;line-height:1.5;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+           <span class="grow">Entraste como <b>${esc(usuarioNombre())}</b>. Tus datos se guardan en la nube y puedes entrar desde cualquier dispositivo.</span>
+           <button class="btn sec sm" onclick="cambiarClave()">Cambiar mi clave</button>
          </div>
-       </div>`:`
-       <div class="f"><label>Usuario</label><input id="sUsr" value="${esc(s.user)}"></div>
-       <div class="f"><label>Clave</label><input id="sPwd" value="${esc(s.pass)}"></div>`}
+       </div>
      </div>
      <div class="f" style="margin-top:12px"><label>Términos en la cotización</label>
        <textarea id="sTer" style="min-height:90px">${esc(s.terminos)}</textarea></div>
@@ -2302,7 +2612,7 @@ function openAjustes(){
          <label class="btn sec sm" style="margin:0">Importar JSON
            <input type="file" accept=".json" onchange="importar(this)" style="display:none"></label>
        </div>
-       <p class="tiny muted" style="padding:0 12px 12px">Exporta a una carpeta de tu Mac para que Claude pueda leer y organizar el expediente digital (fotos, facturas, documentos).</p>
+       <p class="tiny muted" style="padding:0 12px 12px">Exportar todo descarga una copia completa de tus datos (guárdala de vez en cuando). Importar JSON reemplaza TODO lo que hay en la nube, en todos tus dispositivos.</p>
      </div>`,
     `<button class="btn sec" onclick="closeModal()">Cancelar</button>
      <button class="btn acc" onclick="saveAjustes()">Guardar</button>`, true);
@@ -2312,14 +2622,12 @@ function saveAjustes(){
   s.empresa=$("sEmp").value.trim()||"MIA-RD"; s.moneda=$("sMon").value.trim()||"US$";
   s.tel=$("sTel").value.trim(); s.email=$("sMail").value.trim(); s.rnc=$("sRnc").value.trim();
   s.validez=Number($("sVal").value)||15; s.terminos=$("sTer").value;
-  if(!accesoFijo()){
-    s.user=$("sUsr").value.trim()||s.user; s.pass=$("sPwd").value||s.pass;
-  }
   closeModal(true); boot(); toast("Ajustes guardados");
 }
 function subirLogo(inp){
   const f = inp.files[0]; if(!f) return;
-  if(f.size > 900000){ toast("Imagen muy grande (máx ~900 KB)"); return; }
+  // Firestore admite documentos de hasta 1 MB; en base64 la imagen crece ~35 %.
+  if(f.size > 650000){ toast("Imagen muy grande (máx ~650 KB)"); return; }
   const r = new FileReader();
   r.onload = ev => { DB.settings.logo = ev.target.result; save(); openAjustes(); paintLogos(); toast("Logo actualizado"); };
   r.readAsDataURL(f);
@@ -2359,7 +2667,7 @@ function importar(inp){
     try{
       const d = JSON.parse(ev.target.result);
       if(!d || !d.settings || !Array.isArray(d.clientes) || !Array.isArray(d.expedientes)) throw 0;
-      if(!confirm(`Esto reemplazará TODOS los datos actuales por los del archivo:\n\n• ${d.clientes.length} clientes\n• ${d.expedientes.length} expedientes\n\n¿Continuar?`)) return;
+      if(!confirm(`Esto reemplazará TODOS los datos actuales —en la nube y en todos tus dispositivos— por los del archivo:\n\n• ${d.clientes.length} clientes\n• ${d.expedientes.length} expedientes\n\n¿Continuar?`)) return;
       try{ localStorage.setItem(KEY+"_prev", JSON.stringify(DB)); }catch(_){}
       migrar(d); DB = d;
       Object.assign(state, {cli:null, exp:null, tab:"cot", cotOpen:null});
@@ -2507,7 +2815,7 @@ function paintLogos(){
 }
 function boot(){
   paintLogos();
-  const un = credenciales().user || "";
+  const un = usuarioNombre();
   $("usrNom").textContent = un;
   $("usrNom").title = un;
   $("usrAv").textContent = (un.trim()[0]||"·").toUpperCase();
@@ -2526,10 +2834,9 @@ function pantallaBloqueo(){
   paintLogos();
 }
 
-load();
+load();   // copia guardada en este navegador: solo se usa para pasarla a la nube la primera vez
 if(DATOS_BLOQUEADOS) pantallaBloqueo();
-else if(configurado() && sesionActiva()) entrar();   // refrescar la página ya no te saca
-else renderLogin();
+else iniciar();
 </script>
 </body>
 </html>
