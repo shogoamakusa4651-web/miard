@@ -1056,10 +1056,11 @@ async function abrirNube(){
   if(!main.exists() && desdeServidor){
     // Nube vacía → se sube lo que hay en esta computadora (o el arranque en blanco).
     if(tieneLocal){
-      const ok = await preguntarSubida(local);
-      if(!ok) throw {code:"cancelado"};
+      const r = await preguntarSubida(local);
+      if(!r) throw {code:"cancelado"};
+      try{ localStorage.setItem(KEY+"_antesNube", JSON.stringify(local)); }catch(_){}
+      if(r==="blanco"){ DB = seed(); migrar(DB); }   // lo de esta computadora queda solo como copia local
     }
-    try{ localStorage.setItem(KEY+"_antesNube", JSON.stringify(local)); }catch(_){}
     NUBE.base = {cfg:"", logo:"", clientes:new Map(), expedientes:new Map()};
     NUBE.activa = true;
     if(!(await subirCambios())) throw {code:"subida"};
@@ -1103,9 +1104,14 @@ function preguntarSubida(local){
       <p class="tiny muted" style="margin-top:12px;line-height:1.6">Se subirán tal cual. Desde ese momento podrás entrar desde
         cualquier dispositivo. En esta computadora queda una copia de seguridad.</p>
       <button class="btn acc" id="lgSubir" style="width:100%;margin-top:16px;padding:14px">Subir mis datos</button>
-      <button class="btn sec" id="lgNo" style="width:100%;margin-top:8px">Ahora no</button>`;
+      <button class="btn sec" id="lgBlanco" style="width:100%;margin-top:8px">Empezar en blanco</button>
+      <div style="text-align:center;margin-top:12px"><span id="lgNo" style="font-size:12.5px;color:var(--muted);cursor:pointer;text-decoration:underline">Cancelar y salir</span></div>`;
     paintLogos();
     $("lgSubir").onclick = ()=>{ $("loginCard").innerHTML = `<div class="lg-h">Subiendo…</div><div class="lg-sub">No cierres esta ventana.</div>`; res(true); };
+    $("lgBlanco").onclick = ()=>{
+      if(!confirm("La nube empezará vacía y lo de esta computadora NO se subirá (queda guardado aquí como copia).\n\n¿Empezar en blanco?")) return;
+      $("loginCard").innerHTML = `<div class="lg-h">Preparando…</div><div class="lg-sub">Un momento.</div>`; res("blanco");
+    };
     $("lgNo").onclick = ()=>res(false);
   });
 }
@@ -1153,7 +1159,7 @@ const MSG_AUTH = {
   "auth/user-disabled":"Este usuario está desactivado.",
   "no-miembro":"Tu usuario existe pero todavía no tiene acceso a los datos. Pide al administrador que lo autorice.",
   "sin-conexion":"Necesitas conexión a internet para entrar la primera vez en este dispositivo.",
-  "cancelado":"No se subió nada. Tus datos siguen solo en esta computadora.",
+  "cancelado":"No se subió nada. Tus datos siguen solo en esta computadora. Vuelve a entrar cuando quieras subirlos o empezar en blanco.",
   "subida":"No se pudieron subir los datos. Revisa la conexión e inténtalo de nuevo.",
   "sdk":"No se pudo cargar el servicio en la nube. Revisa la conexión y recarga la página."
 };
