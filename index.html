@@ -1108,8 +1108,17 @@ function preguntarSubida(local){
       <div style="text-align:center;margin-top:12px"><span id="lgNo" style="font-size:12.5px;color:var(--muted);cursor:pointer;text-decoration:underline">Cancelar y salir</span></div>`;
     paintLogos();
     $("lgSubir").onclick = ()=>{ $("loginCard").innerHTML = `<div class="lg-h">Subiendo…</div><div class="lg-sub">No cierres esta ventana.</div>`; res(true); };
+    // Confirmación en la misma pantalla (algunos navegadores bloquean confirm()).
     $("lgBlanco").onclick = ()=>{
-      if(!confirm("La nube empezará vacía y lo de esta computadora NO se subirá (queda guardado aquí como copia).\n\n¿Empezar en blanco?")) return;
+      const b = $("lgBlanco");
+      if(!b.dataset.ok){
+        b.dataset.ok = "1";
+        b.textContent = "Sí, empezar en blanco";
+        b.style.borderColor = "oklch(0.6 0.2 25)"; b.style.color = "oklch(0.5 0.2 25)";
+        b.insertAdjacentHTML("beforebegin", `<p class="tiny" style="margin-top:12px;line-height:1.5;color:oklch(0.5 0.2 25)">
+          La nube empezará vacía. Lo de esta computadora <b>no</b> se sube (queda guardado aquí como copia). Toca otra vez para confirmar.</p>`);
+        return;
+      }
       $("loginCard").innerHTML = `<div class="lg-h">Preparando…</div><div class="lg-sub">Un momento.</div>`; res("blanco");
     };
     $("lgNo").onclick = ()=>res(false);
