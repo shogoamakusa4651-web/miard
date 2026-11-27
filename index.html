@@ -735,6 +735,9 @@ function migrar(db){
   });
   db.plantillas.forEach(p=>{ p.lineas = p.lineas || []; });
   const s = db.settings;
+  // Pedido del cliente (nov 2026): el término correcto es "desembarque del vehículo".
+  if(typeof s.terminos==="string" && s.terminos.includes("al momento del desalmacenaje"))
+    s.terminos = s.terminos.replace("al momento del desalmacenaje", "al momento del desembarque del vehículo");
   if(!s.plantillaDef || !db.plantillas.find(p=>p.id===s.plantillaDef))
     s.plantillaDef = db.plantillas[0] ? db.plantillas[0].id : "";
 }
