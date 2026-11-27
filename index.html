@@ -398,6 +398,46 @@ header{height:62px;flex:none;display:flex;align-items:center;gap:22px;padding:0 
 .chip-cal:hover{color:var(--text)}
 .chip-cal.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 
+/* utilidades que el código ya usaba pero no tenían estilo */
+.tiny{font-size:11.5px}
+.modal table{width:100%;border-collapse:collapse;font-size:13px}
+.modal th{text-align:left;font-size:10.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line)}
+.modal td{padding:9px 10px;border-bottom:1px solid oklch(0.955 0.004 95);vertical-align:middle}
+.modal th.num,.modal td.num{text-align:right;font-variant-numeric:tabular-nums}
+.modal tbody tr:hover td{background:oklch(0.975 0.004 95)}
+.item{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:11px;cursor:pointer;background:var(--surface);transition:border-color .12s,background .12s}
+.item:hover{border-color:var(--accent-border)!important;background:var(--accent-soft)}
+.item .t{font-weight:700;font-size:14px}
+.item .s{font-size:12px;color:var(--muted)}
+.modal.xl{max-width:920px}
+
+/* ===== PLANTILLAS ===== */
+.plwrap{display:grid;grid-template-columns:250px 1fr;gap:18px;min-height:420px}
+.pllist{display:flex;flex-direction:column;gap:6px;border-right:1px solid var(--line2);padding-right:16px}
+.plitem{padding:11px 12px;border-radius:11px;border:1px solid transparent;cursor:pointer}
+.plitem:hover{background:oklch(0.97 0.004 95)}
+.plitem.on{background:var(--accent-soft);border-color:var(--accent-border)}
+.plitem .nm{font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:6px}
+.plitem .mt{font-size:11.5px;color:var(--muted);margin-top:2px}
+.star{font-size:10px;font-weight:700;color:var(--amber);background:var(--amber-soft);padding:2px 7px;border-radius:20px;white-space:nowrap}
+.pled .hd{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.pled{min-width:0}
+.pled .hd{flex-wrap:wrap}
+.pled .hd input{flex:1 1 220px;min-width:0;font-family:var(--display);font-weight:700;font-size:16px}
+.pled .hd .btn,.pled .hd .star{flex:none}
+.plrow{display:grid;grid-template-columns:24px 1fr 140px 84px;gap:6px;align-items:center;padding:3px 0}
+.plrow .n{font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums;text-align:right;padding-right:4px}
+.plrow input{padding:8px 10px;font-size:13px;border-radius:9px}
+.plrow input.m{text-align:right;font-variant-numeric:tabular-nums}
+.plrow .acts{display:flex;gap:2px;justify-content:flex-end}
+.plrow .acts button{width:26px;height:28px;border-radius:7px;color:var(--faint);font-size:13px}
+.plrow .acts button:hover{background:oklch(0.95 0.004 95);color:var(--text)}
+.plrow .acts button.x:hover{background:oklch(0.95 0.03 25);color:var(--red)}
+.plrow .acts button[disabled]{opacity:.25;pointer-events:none}
+.pltot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:12px 14px;background:var(--navy);border-radius:10px;color:#fff}
+.pltot b{font-family:var(--display);font-size:18px;font-variant-numeric:tabular-nums}
+@media(max-width:760px){.plwrap{grid-template-columns:1fr}.pllist{border-right:none;padding-right:0;border-bottom:1px solid var(--line2);padding-bottom:12px}}
+
 #verTag{position:fixed;bottom:8px;right:12px;z-index:40;font-size:10.5px;font-weight:700;color:var(--faint);letter-spacing:.4px;pointer-events:none;opacity:.7}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(90px);background:var(--navy);color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;font-weight:700;z-index:200;transition:transform .28s cubic-bezier(.2,.9,.3,1.3);pointer-events:none;box-shadow:0 20px 50px rgba(15,15,25,.35)}
 #toast.on{transform:translateX(-50%) translateY(0)}
@@ -546,7 +586,7 @@ function seed(){
     settings:{
       logo:null, empresa:"MIA-RD", tagline:"Importamos claridad, entregamos confianza",
       tel:"", email:"", rnc:"", moneda:"US$", validez:15,
-      terminos:"Los montos indicados son estimados basados en tarifas vigentes. Impuestos y gastos aduanales pueden variar según la valoración de la DGA al momento del desalmacenaje. Cualquier variación será notificada y documentada.",
+      terminos:"Los montos indicados son estimados basados en tarifas vigentes. Impuestos y gastos aduanales pueden variar según la valoración de la DGA al momento del desembarque del vehículo. Cualquier variación será notificada y documentada.",
       user:"", pass:"", contador:1
     },
     plantillas:[{
@@ -557,16 +597,57 @@ function seed(){
   };
 }
 
-let DB, state = {cli:null, exp:null, tab:"cot", cotOpen:null, view:"ops", desde:"", hasta:"", rango:"mes"};
+let DB, state = {cli:null, exp:null, tab:"cot", cotOpen:null, view:"ops", desde:"", hasta:"", rango:"mes", plSel:null};
 
 function uid(){return Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4)}
+/* SEGURO DE DATOS: si hay datos guardados pero no se pueden leer, la app
+   NO arranca en blanco (eso haría que el siguiente guardado los borrara).
+   Se bloquea el guardado y se ofrece descargar el contenido tal cual. */
+let DATOS_BLOQUEADOS = false;
 function load(){
-  try{ const r = localStorage.getItem(KEY); DB = r ? JSON.parse(r) : seed(); }
-  catch(e){ DB = seed(); }
-  if(!DB.settings) DB = seed();
-  (DB.expedientes||[]).forEach(migrarCots);
+  let r = null;
+  try{ r = localStorage.getItem(KEY); }catch(e){}
+  if(!r){ DB = seed(); return; }
+  try{
+    DB = JSON.parse(r);
+    if(!DB || typeof DB!=="object" || !DB.settings) throw new Error("estructura");
+  }catch(e){
+    DATOS_BLOQUEADOS = true; DB = seed(); DB._crudo = r;
+    return;
+  }
+  // Copia de la sesión anterior, por si una actualización sale mal.
+  try{ localStorage.setItem(KEY+"_prev", r); }catch(e){}
+  migrar(DB);
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify(DB)); }
+/* Completa campos que versiones anteriores no tenían. Nunca borra nada. */
+function migrar(db){
+  db.clientes    = db.clientes    || [];
+  db.expedientes = db.expedientes || [];
+  db.plantillas  = db.plantillas  || [];
+  db.expedientes.forEach(e=>{
+    migrarCots(e);
+    e.pagos = e.pagos || []; e.recordatorios = e.recordatorios || [];
+    e.factura = e.factura || {activa:false, numero:"", fecha:""};
+  });
+  db.plantillas.forEach(p=>{ p.lineas = p.lineas || []; });
+  const s = db.settings;
+  if(!s.plantillaDef || !db.plantillas.find(p=>p.id===s.plantillaDef))
+    s.plantillaDef = db.plantillas[0] ? db.plantillas[0].id : "";
+}
+let avisoEspacio = 0;
+function save(){
+  if(DATOS_BLOQUEADOS) return;
+  const txt = JSON.stringify(DB);
+  try{ localStorage.setItem(KEY, txt); return; }catch(e){}
+  // Sin espacio: se sacrifica la copia anterior antes que los datos actuales.
+  try{ localStorage.removeItem(KEY+"_prev"); localStorage.setItem(KEY, txt); return; }
+  catch(e){
+    if(Date.now()-avisoEspacio > 15000){
+      avisoEspacio = Date.now();
+      alert("⚠️ No se pudo guardar: el navegador se quedó sin espacio.\n\nExporta un respaldo en Ajustes → Respaldo de datos y quita el logo si es muy pesado.");
+    }
+  }
+}
 
 /* ---- Un expediente puede tener varias cotizaciones (cards).
         e.cotizaciones[] + e.cotActiva (id de la que cuenta para totales). ---- */
@@ -593,9 +674,27 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;",
 function fmtNum(n){
   return (Number(n)||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
 }
+/* Acepta montos escritos en formato inglés (1,500.50) o español (1.500,50 · 350,00).
+   Antes "350,00" se leía como 35000 y "1500,5" como 15005. */
 function parseNum(v){
-  const n = Number(String(v==null?"":v).replace(/[^0-9.\-]/g,""));
-  return isNaN(n)?0:n;
+  let s = String(v==null?"":v).trim().replace(/[^0-9.,\-]/g,"");
+  if(!s) return 0;
+  const neg = s.startsWith("-"); s = s.replace(/-/g,"");
+  const lc = s.lastIndexOf(","), ld = s.lastIndexOf(".");
+  if(lc>-1 && ld>-1){
+    // Con ambos separadores, el que va último es el decimal.
+    s = lc>ld ? s.replace(/\./g,"").replace(",",".") : s.replace(/,/g,"");
+  } else if(lc>-1){
+    // Solo comas: "350,00" o "1500,5" → decimal · "1,500" o "1,500,000" → miles.
+    const p = s.split(",");
+    s = (p.length===2 && p[1].length!==3) ? p.join(".") : p.join("");
+  } else if(ld>-1){
+    // Solo puntos: "1.500.000" → miles · "1500.5" → decimal.
+    const p = s.split(".");
+    if(p.length>2) s = p.join("");
+  }
+  const n = Number(s);
+  return isNaN(n) ? 0 : Math.round((neg?-n:n)*100)/100;
 }
 function money(n){ return DB.settings.moneda+" "+fmtNum(n); }
 function today(){return new Date().toISOString().slice(0,10)}
@@ -653,9 +752,12 @@ function modalIconBg(t){
   if(t.includes("ajuste")) return "oklch(0.94 0.004 95)";
   return "var(--accent-soft)";
 }
-function modal(title, body, footer, wide){
+/* wide: true → ancho medio · "xl" → ancho grande.
+   autosave: la ventana guarda cada cambio al momento, así que cerrarla no pide confirmación. */
+function modal(title, body, footer, wide, autosave){
   modalDirty = false;
-  $("modal").className = "modal"+(wide?" wide":"");
+  $("modal").className = "modal"+(wide==="xl"?" xl":wide?" wide":"");
+  $("modal").dataset.auto = autosave ? "1" : "";
   $("modal").innerHTML =
     `<div class="modal-hd"><div class="l"><div class="mi" style="background:${modalIconBg(title)}">${modalIcon(title)}</div>
        <div><h3>${esc(title)}</h3>${modalSub(title)?`<div class="sub">${modalSub(title)}</div>`:""}</div></div>
@@ -663,7 +765,6 @@ function modal(title, body, footer, wide){
      <div class="modal-bd">${body}</div>
      <div class="modal-ft">${footer||'<button class="btn sec" onclick="closeModal()">Cerrar</button>'}</div>`;
   $("overlay").classList.add("on");
-  $("modal").addEventListener("input", ()=>{ modalDirty = true; });
   setTimeout(()=>{const f=$("modal").querySelector("input,textarea,select");if(f)f.focus()},40);
 }
 function closeModal(force){
@@ -674,6 +775,8 @@ function closeModal(force){
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape" && $("overlay").classList.contains("on")){ e.preventDefault(); closeModal(); }
 });
+// Un solo listener (antes se agregaba uno nuevo cada vez que se abría una ventana).
+$("modal").addEventListener("input", ()=>{ if(!$("modal").dataset.auto) modalDirty = true; });
 
 /* ================= ACCESO =================
    La primera vez que se abre, cada quien define su propio usuario y clave.
@@ -850,7 +953,8 @@ function setTab(t){ state.tab=t; if(t!=="cot") state.cotOpen=null; renderDetalle
 /* ---- Cotizaciones como cards ---- */
 function nuevaCotizacion(eid){
   const e=expediente(eid); if(!e) return;
-  const c=nuevaCot(); e.cotizaciones.push(c); e.cotActiva=c.id;
+  const c=nuevaCot(); c.lineas = copiarLineas(plantillaDef());
+  e.cotizaciones.push(c); e.cotActiva=c.id;
   state.cotOpen=c.id; state.tab="cot";
   save(); renderDetalle(); toast("Cotización "+c.numero+" creada");
 }
@@ -1204,7 +1308,8 @@ function borrarCliente(id){
 /* ================= ACCIONES: EXPEDIENTES ================= */
 function nuevoExpediente(){
   const c = cliente(state.cli); if(!c) return;
-  const opts = DB.plantillas.map(p=>`<option value="${p.id}">${esc(p.nombre)}</option>`).join("");
+  const def = DB.settings.plantillaDef;
+  const opts = DB.plantillas.map(p=>`<option value="${p.id}" ${p.id===def?"selected":""}>${esc(p.nombre)}${p.id===def?" ★":""} · ${money(plTotal(p))}</option>`).join("");
   modal(`Nuevo expediente — ${c.nombre}`,
     `<div class="f"><label>Vehículo o pieza *</label>
        <input id="mTit" placeholder="TOYOTA RAV4 2021 XLE"></div>
@@ -1225,10 +1330,8 @@ function saveExpediente(){
   const t = $("mTit").value.trim();
   if(!t){ toast("Escribe el vehículo o pieza"); return; }
   const pid = $("mPla").value;
-  const pl = DB.plantillas.find(p=>p.id===pid);
-  const s = DB.settings;
   const cot = nuevaCot();
-  cot.lineas = pl ? pl.lineas.map(l=>({concepto:l.concepto, monto:l.monto||0, real:null})) : [];
+  cot.lineas = copiarLineas(plantilla(pid));
   const e = {
     id:uid(), clienteId:state.cli, titulo:t, vin:$("mVin").value.trim(),
     detalles:$("mDet").value.trim(), estado:$("mEst").value, creado:today(),
@@ -1307,7 +1410,7 @@ function addLinea(id){
   const body = $("cotBody");
   if(body && !primera){
     body.insertAdjacentHTML("beforeend", lineaHTML(e, curCot(e).lineas[i], i));
-    const inp = body.querySelector(`tr[data-i="${i}"] input`);
+    const inp = body.querySelector(`.crow[data-i="${i}"] input`);
     if(inp) inp.focus();
     save();
   } else renderAll();   // si la tabla estaba vacía, re-render para quitar el placeholder
@@ -1337,86 +1440,175 @@ function syncCot(e, i){
 }
 function delLinea(id,i){ const e=expediente(id); curCot(e).lineas.splice(i,1); renderAll(); }
 
-/* ================= PLANTILLAS ================= */
+/* ================= PLANTILLAS =================
+   Una plantilla es una lista de conceptos con montos sugeridos.
+   Al crear una cotización los conceptos se COPIAN: cambiar la plantilla
+   después no altera cotizaciones ya hechas (y viceversa). */
+function plTotal(p){ return (p.lineas||[]).reduce((s,l)=>s+(Number(l.monto)||0),0); }
+function plantilla(id){ return DB.plantillas.find(p=>p.id===id); }
+function plantillaDef(){ return plantilla(DB.settings.plantillaDef) || DB.plantillas[0] || null; }
+function copiarLineas(p){ return (p?p.lineas:[]).map(l=>({concepto:l.concepto, monto:Number(l.monto)||0, real:null})); }
+
 function cargarPlantilla(id){
-  const e = expediente(id);
-  if(!DB.plantillas.length){ toast("No hay plantillas guardadas"); return; }
+  if(!DB.plantillas.length){ toast("No hay plantillas. Créalas en el menú Plantillas."); return; }
+  const def = DB.settings.plantillaDef;
   modal("Cargar plantilla",
-    DB.plantillas.map(p=>{
-      const tot = p.lineas.reduce((s,l)=>s+(Number(l.monto)||0),0);
+    DB.plantillas.map(p=>{ const tot=plTotal(p);
       return `<div class="item" style="border:1px solid var(--line);margin-bottom:7px" onclick="aplicarPlantilla('${id}','${p.id}')">
-        <div class="t">${esc(p.nombre)}</div>
-        <div class="s">${p.lineas.length} conceptos${tot?" · valores predeterminados "+money(tot):" · sin valores"}</div>
+        <div class="t">${esc(p.nombre)} ${p.id===def?'<span class="star">★ Predeterminada</span>':""}</div>
+        <div class="s">${p.lineas.length} concepto${p.lineas.length!==1?"s":""}${tot?" · "+money(tot):" · sin montos"}</div>
       </div>`;
     }).join("")+
     `<label class="row tiny muted" style="margin-top:12px;gap:6px;cursor:pointer">
-       <input type="checkbox" id="mRepl" style="width:15px;height:15px" checked> Reemplazar los conceptos actuales (si no, se agregan)</label>`,
+       <input type="checkbox" id="mRepl" style="width:15px;height:15px" checked> Reemplazar los conceptos actuales (si no, se agregan al final)</label>`,
     `<button class="btn sec" onclick="closeModal()">Cancelar</button>`);
 }
 function aplicarPlantilla(eid,pid){
-  const e = expediente(eid), p = DB.plantillas.find(x=>x.id===pid);
+  const e = expediente(eid), p = plantilla(pid); if(!e||!p) return;
   const repl = $("mRepl") ? $("mRepl").checked : true;
-  const nuevas = p.lineas.map(l=>({concepto:l.concepto, monto:Number(l.monto)||0, real:null}));
-  curCot(e).lineas = repl ? nuevas : curCot(e).lineas.concat(nuevas);
-  closeModal(true); renderAll(); toast("Plantilla aplicada");
+  const cot = curCot(e);
+  if(repl && cot.lineas.some(l=>l.real!==null && l.real!==undefined && l.real!=="") &&
+     !confirm("Esta cotización ya tiene montos reales anotados.\n\n¿Reemplazarlos con los conceptos de la plantilla?")) return;
+  cot.lineas = repl ? copiarLineas(p) : cot.lineas.concat(copiarLineas(p));
+  closeModal(true); renderAll(); toast("Plantilla «"+p.nombre+"» aplicada");
 }
+
+/* Guardar los conceptos de una cotización como plantilla:
+   nueva, o actualizando una existente (p. ej. cuando sube un costo). */
 function guardarComoPlantilla(id){
-  const e = expediente(id);
-  if(!curCot(e).lineas.length){ toast("No hay conceptos que guardar"); return; }
+  const e = expediente(id), L = curCot(e).lineas;
+  if(!L.length){ toast("No hay conceptos que guardar"); return; }
   modal("Guardar como plantilla",
-    `<div class="f"><label>Nombre de la plantilla</label>
-      <input id="mPN" value="Importación de vehículo"></div>
+    `<div class="f"><label>¿Dónde guardar?</label>
+       <select id="mPDest" onchange="$('mPNbox').style.display=this.value?'none':''">
+         <option value="">Crear una plantilla nueva</option>
+         ${DB.plantillas.map(p=>`<option value="${p.id}">Actualizar «${esc(p.nombre)}»</option>`).join("")}
+       </select></div>
+     <div class="f" id="mPNbox"><label>Nombre de la plantilla nueva</label>
+       <input id="mPN" placeholder="Ej: Importación SUV desde Miami"></div>
      <label class="row tiny muted" style="margin-top:12px;gap:6px;cursor:pointer">
        <input type="checkbox" id="mPV" style="width:15px;height:15px" checked>
-       Guardar también los montos como valores predeterminados</label>
-     <p class="tiny muted" style="margin-top:10px">Los conceptos que se guardarán: ${curCot(e).lineas.map(l=>esc(l.concepto)).join(", ")}</p>`,
+       Guardar también los montos (si no, solo los conceptos)</label>
+     <p class="tiny muted" style="margin-top:10px;line-height:1.6">Se guardarán ${L.length} conceptos: ${L.map(l=>esc(l.concepto||"(sin nombre)")).join(", ")}.<br>
+       Las cotizaciones ya creadas no cambian.</p>`,
     `<button class="btn sec" onclick="closeModal()">Cancelar</button>
      <button class="btn acc" onclick="savePlantilla('${id}')">Guardar plantilla</button>`);
 }
 function savePlantilla(id){
-  const e = expediente(id);
-  const nom = $("mPN").value.trim() || "Plantilla sin nombre";
-  const conV = $("mPV").checked;
-  DB.plantillas.push({id:uid(), nombre:nom,
-    lineas: curCot(e).lineas.map(l=>({concepto:l.concepto, monto:conV?(Number(l.monto)||0):0}))});
-  closeModal(true); save(); toast("Plantilla guardada");
+  const e = expediente(id), conV = $("mPV").checked, dest = $("mPDest").value;
+  const lineas = curCot(e).lineas.filter(l=>(l.concepto||"").trim())
+    .map(l=>({concepto:l.concepto.trim(), monto:conV?(Number(l.monto)||0):0}));
+  if(dest){
+    const p = plantilla(dest);
+    if(!confirm(`¿Reemplazar los conceptos de «${p.nombre}» por los de esta cotización?`)) return;
+    p.lineas = lineas;
+    closeModal(true); save(); toast("Plantilla «"+p.nombre+"» actualizada");
+  } else {
+    const nom = $("mPN").value.trim();
+    if(!nom){ toast("Escribe un nombre para la plantilla"); $("mPN").focus(); return; }
+    const p = {id:uid(), nombre:nom, lineas};
+    DB.plantillas.push(p);
+    if(!DB.settings.plantillaDef) DB.settings.plantillaDef = p.id;
+    closeModal(true); save(); toast("Plantilla guardada");
+  }
 }
-function openPlantillas(){
-  modal("Plantillas de conceptos",
-    (DB.plantillas.length?DB.plantillas.map(p=>{
-      const tot = p.lineas.reduce((s,l)=>s+(Number(l.monto)||0),0);
-      return `<div class="card" style="margin-bottom:9px">
-        <div class="card-hd"><h3>${esc(p.nombre)}</h3>
-          <button class="btn gh" style="margin-left:auto" onclick="delPlantilla('${p.id}')">✕</button></div>
-        <table><tbody>${p.lineas.map((l,i)=>`<tr>
-          <td><input class="cellinput" style="width:100%" value="${esc(l.concepto)}" onchange="editPl('${p.id}',${i},'concepto',this.value)"></td>
-          <td class="num" style="width:140px"><input class="cellinput" style="width:100%" inputmode="decimal" value="${l.monto?fmtNum(l.monto):""}" placeholder="0.00" onchange="editPl('${p.id}',${i},'monto',this.value)" onfocus="rawFocus(this)" onblur="fmtBlur(this)"></td>
-          <td style="width:36px"><button class="btn gh" onclick="delPlLinea('${p.id}',${i})">✕</button></td>
-        </tr>`).join("")}
-        <tr class="tot"><td>Total predeterminado</td><td class="num">${money(tot)}</td><td></td></tr>
-        </tbody></table>
-        <div style="padding:8px 12px"><button class="btn sec sm" onclick="addPlLinea('${p.id}')">+ Concepto</button></div>
-      </div>`;
-    }).join(""):`<div class="empty">Sin plantillas guardadas.</div>`)+
-    `<p class="tiny muted" style="margin-top:6px">Los valores predeterminados se copian al crear una cotización, pero siempre se pueden editar sin afectar la plantilla.</p>`,
+
+/* ---- Administrador de plantillas (menú Plantillas) ----
+   Todo se guarda al momento. Escribir no redibuja la ventana
+   (no se pierde el cursor); solo agregar, quitar o mover filas sí. */
+function openPlantillas(sel){
+  if(sel) state.plSel = sel;
+  if(!plantilla(state.plSel)) state.plSel = (plantillaDef()||{}).id || null;
+  modal("Plantillas de conceptos", `<div id="plWrap"></div>`,
     `<button class="btn sec" style="margin-right:auto" onclick="nuevaPlantilla()">+ Nueva plantilla</button>
-     <button class="btn acc" onclick="closeModal(true);renderAll()">Listo</button>`, true);
+     <button class="btn acc" onclick="closeModal(true);renderAll()">Listo</button>`, "xl", true);
+  renderPlantillas();
 }
-function editPl(pid,i,k,v){
-  const p=DB.plantillas.find(x=>x.id===pid);
-  p.lineas[i][k] = k==="monto"?parseNum(v):v; save();
+function renderPlantillas(focoFila){
+  const wrap = $("plWrap"); if(!wrap) return;
+  const def = DB.settings.plantillaDef, p = plantilla(state.plSel);
+  const lista = DB.plantillas.map(x=>`
+    <div class="plitem ${x.id===state.plSel?"on":""}" onclick="state.plSel='${x.id}';renderPlantillas()">
+      <div class="nm"><span class="trunc">${esc(x.nombre||"Sin nombre")}</span>${x.id===def?'<span class="star">★</span>':""}</div>
+      <div class="mt">${x.lineas.length} concepto${x.lineas.length!==1?"s":""} · ${money(plTotal(x))}</div>
+    </div>`).join("") || `<div class="empty">Sin plantillas.</div>`;
+  const editor = !p ? `<div class="empty" style="padding-top:120px">Crea una plantilla con <b>+ Nueva plantilla</b>.</div>` : `
+    <div class="pled">
+      <div class="hd">
+        <input value="${esc(p.nombre)}" placeholder="Nombre de la plantilla" oninput="plSet('nombre',this.value)">
+        ${p.id===def ? `<span class="star" style="padding:6px 10px">★ Predeterminada</span>`
+          : `<button class="btn sec sm" onclick="plDefault()" title="Se elige sola al crear expedientes">★ Predeterminar</button>`}
+        <button class="btn sec sm" onclick="plDuplicar()">Duplicar</button>
+        <button class="btn sec sm" style="color:var(--red)" onclick="plBorrar()">Eliminar</button>
+      </div>
+      <div class="plrow" style="font-size:10.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)">
+        <span></span><span>Concepto</span><span style="text-align:right">Monto sugerido</span><span></span></div>
+      <div id="plRows">${p.lineas.map((l,i)=>`
+        <div class="plrow">
+          <span class="n">${i+1}</span>
+          <input value="${esc(l.concepto)}" placeholder="Concepto" oninput="plLinea(${i},'concepto',this.value)">
+          <input class="m" inputmode="decimal" value="${l.monto?fmtNum(l.monto):""}" placeholder="0.00"
+            oninput="plLinea(${i},'monto',this.value)" onfocus="rawFocus(this)" onblur="fmtBlur(this)"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();plAgregar(${i+1})}">
+          <span class="acts">
+            <button onclick="plMover(${i},-1)" ${i===0?"disabled":""} title="Subir">↑</button>
+            <button onclick="plMover(${i},1)" ${i===p.lineas.length-1?"disabled":""} title="Bajar">↓</button>
+            <button class="x" onclick="plQuitar(${i})" title="Quitar">✕</button>
+          </span>
+        </div>`).join("") || `<div class="empty">Sin conceptos.</div>`}</div>
+      <div class="row" style="margin-top:8px"><button class="btn sec sm" onclick="plAgregar()">+ Concepto</button>
+        <span class="tiny muted" style="margin-left:auto">Enter en un monto agrega una fila debajo</span></div>
+      <div class="pltot"><span>Total sugerido</span><b id="plTot">${money(plTotal(p))}</b></div>
+      <p class="tiny muted" style="margin-top:10px;line-height:1.6">Los cambios se guardan solos. Al crear una cotización los montos se copian:
+        cambiar la plantilla después no altera cotizaciones ya hechas.</p>
+    </div>`;
+  wrap.innerHTML = `<div class="plwrap"><div class="pllist">${lista}</div>${editor}</div>`;
+  if(focoFila!=null){ const f = wrap.querySelectorAll("#plRows .plrow input:not(.m)")[focoFila]; if(f) f.focus(); }
 }
-function addPlLinea(pid){ DB.plantillas.find(x=>x.id===pid).lineas.push({concepto:"Nuevo concepto",monto:0}); save(); openPlantillas(); }
-function delPlLinea(pid,i){ DB.plantillas.find(x=>x.id===pid).lineas.splice(i,1); save(); openPlantillas(); }
-function delPlantilla(pid){
-  if(!confirm("¿Eliminar esta plantilla?")) return;
-  DB.plantillas = DB.plantillas.filter(p=>p.id!==pid); save(); openPlantillas();
+function plActual(){ return plantilla(state.plSel); }
+function plSet(k,v){ const p=plActual(); if(!p) return; p[k]=v; save(); refrescarListaPl(); }
+function plLinea(i,k,v){
+  const p=plActual(); if(!p||!p.lineas[i]) return;
+  p.lineas[i][k] = k==="monto" ? parseNum(v) : v;
+  save();
+  const t=$("plTot"); if(t) t.textContent = money(plTotal(p));
+  refrescarListaPl();
+}
+/* Actualiza solo la columna izquierda (nombre y total) sin tocar el editor. */
+function refrescarListaPl(){
+  const p=plActual(), on=document.querySelector(".plitem.on"); if(!p||!on) return;
+  on.querySelector(".nm .trunc").textContent = p.nombre||"Sin nombre";
+  on.querySelector(".mt").textContent = `${p.lineas.length} concepto${p.lineas.length!==1?"s":""} · ${money(plTotal(p))}`;
+}
+function plAgregar(pos){
+  const p=plActual(); if(!p) return;
+  const i = pos==null ? p.lineas.length : pos;
+  p.lineas.splice(i,0,{concepto:"",monto:0}); save(); renderPlantillas(i);
+}
+function plQuitar(i){ const p=plActual(); if(!p) return; p.lineas.splice(i,1); save(); renderPlantillas(); }
+function plMover(i,d){
+  const p=plActual(), j=i+d; if(!p||j<0||j>=p.lineas.length) return;
+  [p.lineas[i],p.lineas[j]]=[p.lineas[j],p.lineas[i]]; save(); renderPlantillas();
+}
+function plDefault(){ DB.settings.plantillaDef = state.plSel; save(); renderPlantillas(); toast("Plantilla predeterminada"); }
+function plDuplicar(){
+  const p=plActual(); if(!p) return;
+  const n={id:uid(), nombre:p.nombre+" (copia)", lineas:p.lineas.map(l=>({concepto:l.concepto,monto:Number(l.monto)||0}))};
+  DB.plantillas.splice(DB.plantillas.indexOf(p)+1,0,n); state.plSel=n.id; save(); renderPlantillas(); toast("Plantilla duplicada");
+}
+function plBorrar(){
+  const p=plActual(); if(!p) return;
+  if(!confirm(`¿Eliminar la plantilla «${p.nombre}»?\n\nLas cotizaciones creadas con ella no se afectan.`)) return;
+  DB.plantillas = DB.plantillas.filter(x=>x.id!==p.id);
+  if(DB.settings.plantillaDef===p.id) DB.settings.plantillaDef = DB.plantillas[0]?DB.plantillas[0].id:"";
+  state.plSel = DB.settings.plantillaDef || null; save(); renderPlantillas();
 }
 function nuevaPlantilla(){
-  const n = prompt("Nombre de la nueva plantilla:","Importación de piezas");
-  if(n===null) return;
-  DB.plantillas.push({id:uid(), nombre:n.trim()||"Plantilla", lineas:ITEMS_BASE.map(c=>({concepto:c,monto:0}))});
-  save(); openPlantillas();
+  const n={id:uid(), nombre:"Nueva plantilla", lineas:ITEMS_BASE.map(c=>({concepto:c,monto:0}))};
+  DB.plantillas.push(n); state.plSel=n.id;
+  if(!DB.settings.plantillaDef) DB.settings.plantillaDef=n.id;
+  save(); renderPlantillas();
+  const t=document.querySelector(".pled .hd input"); if(t){ t.focus(); t.select(); }
 }
 
 /* ================= PAGOS ================= */
@@ -1832,9 +2024,11 @@ function importar(inp){
   r.onload = ev => {
     try{
       const d = JSON.parse(ev.target.result);
-      if(!d.clientes || !d.expedientes) throw 0;
-      if(!confirm("Esto reemplazará todos los datos actuales. ¿Continuar?")) return;
-      DB = d; state={cli:null,exp:null,tab:"cot"};
+      if(!d || !d.settings || !Array.isArray(d.clientes) || !Array.isArray(d.expedientes)) throw 0;
+      if(!confirm(`Esto reemplazará TODOS los datos actuales por los del archivo:\n\n• ${d.clientes.length} clientes\n• ${d.expedientes.length} expedientes\n\n¿Continuar?`)) return;
+      try{ localStorage.setItem(KEY+"_prev", JSON.stringify(DB)); }catch(_){}
+      migrar(d); DB = d;
+      Object.assign(state, {cli:null, exp:null, tab:"cot", cotOpen:null});
       closeModal(true); boot(); toast("Datos importados");
     }catch(err){ toast("Archivo no válido"); }
   };
@@ -1985,8 +2179,19 @@ function boot(){
   renderAll();
 }
 
+function pantallaBloqueo(){
+  $("loginCard").innerHTML = `
+    <div class="lg-h">No se pudieron leer los datos</div>
+    <div class="lg-sub" style="line-height:1.6">Tus datos siguen guardados en este navegador y <b>no se ha borrado nada</b>.
+      Para protegerlos, la aplicación no guardará cambios hasta resolverlo.</div>
+    <button class="btn acc" style="width:100%;padding:14px" onclick="download('MIA-RD_datos_crudos_${today()}.json', DB._crudo)">Descargar mis datos</button>
+    <p class="tiny muted" style="margin-top:14px;line-height:1.6">Envía ese archivo a soporte para recuperarlo.</p>`;
+  paintLogos();
+}
+
 load();
-if(configurado() && sesionActiva()) entrar();   // refrescar la página ya no te saca
+if(DATOS_BLOQUEADOS) pantallaBloqueo();
+else if(configurado() && sesionActiva()) entrar();   // refrescar la página ya no te saca
 else renderLogin();
 </script>
 </body>
