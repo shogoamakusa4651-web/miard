@@ -557,8 +557,8 @@ svg{display:block}
     <div class="sbrand"><div id="hdLogo"></div></div>
     <nav class="snav">
       <div class="ni" id="nav_ini" onclick="setView('ini')"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/></svg>Inicio</div>
-      <div class="ni" id="nav_cli" onclick="setView('cli')"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2 .7 3.2 2.5 3.6 5.4"/></svg>Clientes</div>
-      <div class="ni" id="nav_exp" onclick="setView('exp')"><svg viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>Expedientes</div>
+      <div class="ni" id="nav_cli" onclick="irClientes()"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.6c2 .7 3.2 2.5 3.6 5.4"/></svg>Clientes</div>
+      <div class="ni" id="nav_exp" onclick="state.expF='';state.expQ='';setView('exp')"><svg viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>Expedientes</div>
       <div class="ni" id="nav_fin" onclick="setView('fin')"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Finanzas</div>
       <div class="ni" id="nav_rem" onclick="setView('rem')"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Recordatorios<span id="remCount"></span></div>
       <div class="sep"></div>
@@ -1313,6 +1313,7 @@ function renderAll(){
   else if(v==="fin") renderFinanzas();
   else if(v==="rem") renderRecPag();
   // Plantillas y Ajustes no se repintan solos: se perdería lo que se está escribiendo.
+  anotarRuta();
 }
 
 function setView(v){
@@ -1324,11 +1325,33 @@ function setView(v){
     const n = $("nav_"+k); if(n) n.classList.toggle("on", k===v);
   }
   menuMovil(false);
-  if(v==="pl") renderPlPag();
-  else if(v==="aju") renderAjustesPag();
+  if(v==="pl"){ renderPlPag(); anotarRuta(); }
+  else if(v==="aju"){ renderAjustesPag(); anotarRuta(); }
   else renderAll();
   const el = $(VISTAS[v]); if(el && v!=="cli") el.scrollTop = 0;
 }
+/* ---- Historial: el botón "atrás" (navegador, Mac, gesto del celular) vuelve a la pantalla anterior ---- */
+let rutaActual = "", restaurandoRuta = false;
+function ruta(){ return {v:state.view, c:state.cli||null, e:state.exp||null, q:state.cotOpen||null}; }
+function anotarRuta(reemplazar){
+  if(restaurandoRuta) return;
+  const r = ruta(), k = JSON.stringify(r);
+  if(k===rutaActual) return;
+  rutaActual = k;
+  try{ history[reemplazar||!history.state?"replaceState":"pushState"](r, "", "#"+r.v); }catch(_){}
+}
+window.addEventListener("popstate", ev=>{
+  const r = ev.state; if(!r || !NUBE.activa) return;
+  if($("overlay").classList.contains("on")) closeModal(true);
+  restaurandoRuta = true;
+  try{
+    state.cli = r.c && cliente(r.c) ? r.c : null;
+    state.exp = r.e && expediente(r.e) ? r.e : null;
+    state.cotOpen = state.exp ? r.q : null;
+    setView(r.v);
+  }finally{ restaurandoRuta = false; }
+  rutaActual = JSON.stringify(ruta());
+});
 function menuMovil(abrir){
   const s = $("side"), b = $("velo"); if(!s) return;
   s.classList.toggle("open", !!abrir); b.classList.toggle("on", !!abrir);
@@ -1382,7 +1405,7 @@ function nuevaCotizacion(eid){
   toast("Cotización "+c.numero+" creada"+(facturado(e)?" como borrador (la factura no cambia)":""));
 }
 /* Abrir una cotización es solo para verla/editarla: ya no cambia los totales. */
-function abrirCot(eid,cid){
+function abrirCot(eid,cid){ setTimeout(()=>anotarRuta(),0);
   const e=expediente(eid); if(!e) return;
   state.cotOpen=cid; renderDetalle();
 }
@@ -1390,7 +1413,7 @@ function marcarActiva(eid,cid){
   const e=expediente(eid); if(!e||facturado(e)) return;
   e.cotActiva=cid; renderAll(); toast("Ahora esta cotización cuenta para los totales");
 }
-function cerrarCot(){ state.cotOpen=null; renderDetalle(); }
+function cerrarCot(){ state.cotOpen=null; renderDetalle(); anotarRuta(); }
 function borrarCot(eid,cid){
   const e=expediente(eid); if(!e) return;
   if(e.cotizaciones.length<=1){ toast("El expediente debe tener al menos una cotización"); return; }
@@ -1761,6 +1784,7 @@ function renderFicha(){
     <div class="val" style="font-size:21px;color:${color||"var(--text)"}">${val}</div>${sub?`<div class="sub" style="color:var(--muted);font-weight:600">${sub}</div>`:""}</div>`;
 
   $("ficha").innerHTML = `<div class="fwrap">
+    <div class="crumb"><a onclick="irClientes()">‹ Clientes</a><span>›</span><b>${esc(c.nombre)}</b></div>
     <div class="fhead">
       <div class="who">
         <div class="av" style="background:${avColor(c.nombre)}">${esc(inicial(c.nombre))}</div>
