@@ -1240,17 +1240,10 @@ async function abrirNube(){
   const local = DB;
   const tieneLocal = (local.clientes||[]).length + (local.expedientes||[]).length > 0;
 
-  if(!main.exists() && desdeServidor){
-    // Nube vacía → se sube lo que hay en esta computadora (o el arranque en blanco).
-    if(tieneLocal){
-      const r = await preguntarSubida(local);
-      if(!r) throw {code:"cancelado"};
-      try{ localStorage.setItem(KEY+"_antesNube", JSON.stringify(local)); }catch(_){}
-      if(r==="blanco"){ DB = seed(); migrar(DB); }   // lo de esta computadora queda solo como copia local
-    }
-    NUBE.base = {cfg:"", logo:"", clientes:new Map(), expedientes:new Map()};
-    NUBE.activa = true;
-    if(!(await subirCambios())) throw {code:"subida"};
+  if(!main.exists()){
+    // Los datos ya viven en la nube. Si la nube aparece vacía, NO se sube nada de este
+    // dispositivo ni se empieza en blanco (eso pisaría los datos de la empresa).
+    throw {code:"nube-vacia"};
   } else {
     // La nube manda. Antes, se guarda aparte lo que había en esta computadora.
     if(tieneLocal){ try{ if(!localStorage.getItem(KEY+"_antesNube")) localStorage.setItem(KEY+"_antesNube", JSON.stringify(local)); }catch(_){} }
@@ -1277,39 +1270,6 @@ async function abrirNube(){
   }
   escucharNube();
   estadoNube(navigator.onLine ? "ok" : "pend");
-}
-
-function preguntarSubida(local){
-  return new Promise(res=>{
-    $("loginCard").innerHTML = `
-      <div id="loginLogo"></div>
-      <div class="lg-h">Pasar tus datos a la nube</div>
-      <div class="lg-sub" style="line-height:1.6">Esta computadora tiene datos guardados y la nube está vacía:</div>
-      <div style="border:1px solid var(--line);border-radius:10px;padding:12px 14px;line-height:1.8;font-size:14px">
-        • <b>${local.clientes.length}</b> clientes<br>• <b>${local.expedientes.length}</b> expedientes<br>
-        • <b>${(local.plantillas||[]).length}</b> plantillas</div>
-      <p class="tiny muted" style="margin-top:12px;line-height:1.6">Se subirán tal cual. Desde ese momento podrás entrar desde
-        cualquier dispositivo. En esta computadora queda una copia de seguridad.</p>
-      <button class="btn acc" id="lgSubir" style="width:100%;margin-top:16px;padding:14px">Subir mis datos</button>
-      <button class="btn sec" id="lgBlanco" style="width:100%;margin-top:8px">Empezar en blanco</button>
-      <div style="text-align:center;margin-top:12px"><span id="lgNo" style="font-size:12.5px;color:var(--muted);cursor:pointer;text-decoration:underline">Cancelar y salir</span></div>`;
-    paintLogos();
-    $("lgSubir").onclick = ()=>{ $("loginCard").innerHTML = `<div class="lg-h">Subiendo…</div><div class="lg-sub">No cierres esta ventana.</div>`; res(true); };
-    // Confirmación en la misma pantalla (algunos navegadores bloquean confirm()).
-    $("lgBlanco").onclick = ()=>{
-      const b = $("lgBlanco");
-      if(!b.dataset.ok){
-        b.dataset.ok = "1";
-        b.textContent = "Sí, empezar en blanco";
-        b.style.borderColor = "oklch(0.6 0.2 25)"; b.style.color = "oklch(0.5 0.2 25)";
-        b.insertAdjacentHTML("beforebegin", `<p class="tiny" style="margin-top:12px;line-height:1.5;color:oklch(0.5 0.2 25)">
-          La nube empezará vacía. Lo de esta computadora <b>no</b> se sube (queda guardado aquí como copia). Toca otra vez para confirmar.</p>`);
-        return;
-      }
-      $("loginCard").innerHTML = `<div class="lg-h">Preparando…</div><div class="lg-sub">Un momento.</div>`; res("blanco");
-    };
-    $("lgNo").onclick = ()=>res(false);
-  });
 }
 
 function cerrarNube(){
@@ -1355,8 +1315,7 @@ const MSG_AUTH = {
   "auth/user-disabled":"Este usuario está desactivado.",
   "no-miembro":"Tu usuario existe pero todavía no tiene acceso a los datos. Pide al administrador que lo autorice.",
   "sin-conexion":"Necesitas conexión a internet para entrar la primera vez en este dispositivo.",
-  "cancelado":"No se subió nada. Tus datos siguen solo en esta computadora. Vuelve a entrar cuando quieras subirlos o empezar en blanco.",
-  "subida":"No se pudieron subir los datos. Revisa la conexión e inténtalo de nuevo.",
+  "nube-vacia":"No se encontraron los datos de la empresa en la nube. Avisa al administrador.",
   "sdk":"No se pudo cargar el servicio en la nube. Revisa la conexión y recarga la página."
 };
 const msgErr = e => MSG_AUTH[e && e.code] || ("No se pudo entrar"+(e && e.code ? " ("+e.code+")" : "")+".");
