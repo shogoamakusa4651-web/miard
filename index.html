@@ -507,9 +507,6 @@ svg{display:block}
   #mbar button{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center}
   #mbar button svg{width:22px;height:22px;stroke:var(--text);fill:none;stroke-width:2;stroke-linecap:round}
   #mbar img{height:22px;width:auto}
-  #mbar .atras{width:34px;height:34px;margin-right:-8px;border-radius:50%}
-  #mbar .atras:active{background:var(--mid)}
-  #mbar .atras svg{width:22px;height:22px;stroke-width:2.2}
   #velo{position:fixed;inset:0;background:oklch(0.2 0.02 260 / .35);z-index:65;display:none}
   #velo.on{display:block}
   .pwrap,#viewFin{padding:18px 16px 40px}
@@ -632,7 +629,6 @@ svg{display:block}
 
   <div class="maincol">
     <div id="mbar">
-      <button id="btnAtras" class="atras" onclick="history.back()" style="display:none" aria-label="Atrás" title="Atrás"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <button onclick="menuMovil(true)" aria-label="Menú"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div id="mbLogo"></div>
     </div>
@@ -1395,6 +1391,12 @@ function renderAll(){
 function setView(v){
   if(v==="ops") v = "cli";              // compatibilidad con llamadas antiguas
   if(!VISTAS[v]) v = "ini";
+  // Al entrar a un cliente/expediente desde otro módulo (Inicio, Expedientes, Finanzas,
+  // Recordatorios) se recuerda ese módulo: el "‹ volver" de la ruta regresa a él.
+  if(v==="cli" && state.view!=="cli"){
+    state.origen = state.view;
+    const prev = $(VISTAS[state.view]); state.scrollOrigen = prev ? prev.scrollTop : 0;
+  }
   state.view = v;
   for(const k in VISTAS){
     const el = $(VISTAS[k]); if(el) el.classList.toggle("on", k===v);
@@ -1407,23 +1409,14 @@ function setView(v){
   const el = $(VISTAS[v]); if(el && v!=="cli") el.scrollTop = 0;
 }
 /* ---- Historial: el botón "atrás" (navegador, Mac, gesto del celular) vuelve a la pantalla anterior ---- */
-let rutaActual = "", restaurandoRuta = false, primeraRuta = true;
-function ruta(){ return {v:state.view, c:state.cli||null, e:state.exp||null, q:state.cotOpen||null}; }
+let rutaActual = "", restaurandoRuta = false;
+function ruta(){ return {v:state.view, c:state.cli||null, e:state.exp||null, q:state.cotOpen||null, o:state.origen||null}; }
 function anotarRuta(reemplazar){
   if(restaurandoRuta) return;
   const r = ruta(), k = JSON.stringify(r);
   if(k===rutaActual) return;
   rutaActual = k;
-  // Al abrir la app se empieza en 0; cada pantalla nueva suma 1. Con 0 no hay "Atrás".
-  const prev = history.state, reemp = reemplazar || primeraRuta || !prev;
-  r.i = reemp ? (primeraRuta ? 0 : (prev && prev.i) || 0) : ((prev && prev.i) || 0) + 1;
-  primeraRuta = false;
-  try{ history[reemp?"replaceState":"pushState"](r, "", "#"+r.v); }catch(_){}
-  pintarAtras();
-}
-function pintarAtras(){
-  const b = $("btnAtras"); if(!b) return;
-  b.style.display = history.state && history.state.i > 0 ? "" : "none";
+  try{ history[reemplazar||!history.state?"replaceState":"pushState"](r, "", "#"+r.v); }catch(_){}
 }
 window.addEventListener("popstate", ev=>{
   const r = ev.state; if(!r || !NUBE.activa) return;
@@ -1433,10 +1426,10 @@ window.addEventListener("popstate", ev=>{
     state.cli = r.c && cliente(r.c) ? r.c : null;
     state.exp = r.e && expediente(r.e) ? r.e : null;
     state.cotOpen = state.exp ? r.q : null;
+    state.origen = r.o || "cli";
     setView(r.v);
   }finally{ restaurandoRuta = false; }
   rutaActual = JSON.stringify(ruta());
-  pintarAtras();
 });
 function menuMovil(abrir){
   const s = $("side"), b = $("velo"); if(!s) return;
@@ -1475,7 +1468,18 @@ function selCliente(id){
   const f = $("ficha"); if(f) f.scrollTop = 0;
 }
 function selExpediente(id){ irExp(id); }
-function irClientes(){ state.cli=null; state.exp=null; state.cotOpen=null; setView("cli"); }
+function irClientes(){ state.cli=null; state.exp=null; state.cotOpen=null; setView("cli"); state.origen="cli"; }
+const NOMBRE_MOD = {ini:"Inicio", cli:"Clientes", exp:"Expedientes", fin:"Finanzas", rem:"Recordatorios"};
+function moduloOrigen(){ return NOMBRE_MOD[state.origen] && VISTAS[state.origen] ? state.origen : "cli"; }
+/* Regresa a la portada del módulo de donde se entró (no recorre el historial). */
+function volverModulo(){
+  const m = moduloOrigen();
+  if(m==="cli"){ irClientes(); return; }
+  const sc = state.scrollOrigen || 0;
+  state.cli=null; state.exp=null; state.cotOpen=null;
+  setView(m);
+  const el = $(VISTAS[m]); if(el) el.scrollTop = sc;
+}
 function volverCliente(){ state.exp=null; state.cotOpen=null; renderAll(); }
 function setTab(t){ state.tab=t; if(t!=="cot") state.cotOpen=null; renderDetalle(); }
 
@@ -1526,7 +1530,7 @@ function renderDetalle(){
   const T = {cot:"Cotización",pag:"Pagos",rem:"Recordatorios",det:"Detalles"};
 
   $("detail").innerHTML = `<div class="dwrap">
-    <div class="crumb"><a onclick="irClientes()">Clientes</a><span>›</span>
+    <div class="crumb"><a onclick="volverModulo()">‹ ${NOMBRE_MOD[moduloOrigen()]}</a><span>›</span>
       <a onclick="volverCliente()">${esc(c?c.nombre:"—")}</a><span>›</span><b>${esc(e.titulo)}</b></div>
     <div class="dtop">
       <div>
@@ -1870,7 +1874,7 @@ function renderFicha(){
     <div class="val" style="font-size:21px;color:${color||"var(--text)"}">${val}</div>${sub?`<div class="sub" style="color:var(--muted);font-weight:600">${sub}</div>`:""}</div>`;
 
   $("ficha").innerHTML = `<div class="fwrap">
-    <div class="crumb"><a onclick="irClientes()">‹ Clientes</a><span>›</span><b>${esc(c.nombre)}</b></div>
+    <div class="crumb"><a onclick="volverModulo()">‹ ${NOMBRE_MOD[moduloOrigen()]}</a><span>›</span><b>${esc(c.nombre)}</b></div>
     <div class="fhead">
       <div class="who">
         <div class="av" style="background:${avColor(c.nombre)}">${esc(inicial(c.nombre))}</div>
