@@ -634,6 +634,9 @@ svg{display:block}
   .pagtop{grid-template-columns:1fr}
   .aviso-asig{flex-wrap:wrap}
 }
+#docprev{position:fixed;inset:0;z-index:300;background:oklch(0.25 0.01 260 / .55);display:flex;flex-direction:column}
+#docprev .dpbar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--line2)}
+#docprev iframe{flex:1;width:100%;max-width:960px;margin:0 auto;border:none;background:#fff}
 ::-webkit-scrollbar{width:9px;height:9px}
 ::-webkit-scrollbar-thumb{background:oklch(0.82 0.005 90);border-radius:9px}
 
@@ -2123,7 +2126,7 @@ function imprimirEstadoCuenta(cid){
   const c = cliente(cid), s = DB.settings, r = resumenCliente(cid);
   const P = []; r.ex.forEach(e=>(e.pagos||[]).forEach(p=>P.push({e,p})));
   P.sort((a,b)=>(a.p.fecha||"").localeCompare(b.p.fecha||""));
-  const logo = `<img src="${s.logo||LOGO_DEF}" style="height:52px;width:auto;object-fit:contain">`;
+  const logo = `<img src="${logoSeguro(s.logo)||LOGO_DEF}" style="height:52px;width:auto;object-fit:contain">`;
   const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
 <title>Estado de cuenta — ${esc(c.nombre)}</title><style>${PRINT_CSS}</style></head><body>
 <div class="noprint"><button class="g" onclick="window.close()">Cerrar</button><button onclick="window.print()">Guardar como PDF</button></div>
@@ -2149,9 +2152,7 @@ function imprimirEstadoCuenta(cid){
     <tbody>${P.map(({e,p})=>`<tr><td>${fdate(p.fecha)}</td><td>${esc(e.titulo)}</td><td>${esc(p.metodo||"")}</td><td class="n">${money(p.monto)}</td></tr>`).join("")}</tbody></table>`:""}
   <div class="foot">${esc(s.empresa)}${s.rnc?" · RNC "+esc(s.rnc):""}${s.tel?" · "+esc(s.tel):""}${s.email?" · "+esc(s.email):""}</div>
 </div></body></html>`;
-  const w = window.open("", "_blank", "width=940,height=1000");
-  if(!w){ toast("Permite las ventanas emergentes para imprimir"); return; }
-  w.document.write(html); w.document.close();
+  verDocumento(html);
 }
 
 /* ================= ACCIONES: CLIENTES ================= */
@@ -3357,10 +3358,32 @@ function imprimir(id){
 </div>
 </body></html>`;
 
-  const w = window.open("", "_blank", "width=940,height=1000");
-  if(!w){ toast("Permite las ventanas emergentes para imprimir"); return; }
-  w.document.write(html); w.document.close();
+  verDocumento(html);
 }
+
+/* Muestra el documento (cotización, factura, estado de cuenta) DENTRO de la app, sin ventana
+   emergente: el iPhone y el navegador integrado bloquean window.open + document.write.
+   «Guardar como PDF» imprime solo el documento. */
+function verDocumento(html){
+  cerrarDocumento();
+  const d = document.createElement("div"); d.id = "docprev";
+  d.innerHTML = `<div class="dpbar"><button class="btn sec sm" onclick="cerrarDocumento()">✕ Cerrar</button>
+      <span class="grow"></span><button class="btn acc sm" onclick="imprimirDocumento()">${ICON.printer}Guardar como PDF</button></div>
+    <iframe title="Documento"></iframe>`;
+  document.body.appendChild(d);
+  const f = d.querySelector("iframe");
+  f.addEventListener("load", ()=>{ try{ f.contentDocument.querySelectorAll(".noprint").forEach(x=>x.remove()); }catch(_){} });
+  f.srcdoc = html;
+}
+function imprimirDocumento(){
+  const f = document.querySelector("#docprev iframe"); if(!f) return;
+  const t = document.title;
+  try{ document.title = f.contentDocument.title || t; f.contentWindow.focus(); f.contentWindow.print(); }
+  catch(_){ toast("No se pudo abrir la impresión"); }
+  setTimeout(()=>{ document.title = t; }, 1000);
+}
+function cerrarDocumento(){ const d = $("docprev"); if(d) d.remove(); }
+document.addEventListener("keydown", ev=>{ if(ev.key==="Escape" && $("docprev")){ ev.stopImmediatePropagation(); cerrarDocumento(); } }, true);
 
 /* ================= BOOT ================= */
 function paintLogos(){
