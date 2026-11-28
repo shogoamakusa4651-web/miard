@@ -1,0 +1,10 @@
+{
+  "hosting": {
+    "public": "publicar",
+    "ignore": ["**/.*"],
+    "headers": [
+      { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+      { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+    ]
+  }
+}
