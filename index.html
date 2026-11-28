@@ -1386,7 +1386,16 @@ async function olvideClave(){
     toast("Si el correo está registrado, te llegará un enlace para cambiar la clave");
   }catch(e){ toast(msgErr(e)); }
 }
-async function cambiarClave(){
+/* Antes enviaba el correo al primer toque; ahora pregunta primero. */
+function cambiarClave(){
+  const em = FB && FB.auth.currentUser ? FB.auth.currentUser.email : "";
+  modal("Cambiar mi clave",
+    `<p style="font-size:13.5px;line-height:1.5">Te enviaremos un enlace a <b>${esc(em)}</b> para que escojas una clave nueva.
+       Tu clave actual sigue funcionando hasta que uses el enlace.</p>`,
+    `<button class="btn sec" onclick="closeModal()">Cancelar</button>
+     <button class="btn acc" onclick="closeModal(true);enviarCambioClave()">Enviar enlace</button>`);
+}
+async function enviarCambioClave(){
   try{
     await FB.au.sendPasswordResetEmail(FB.auth, FB.auth.currentUser.email);
     toast("Te enviamos un enlace a "+FB.auth.currentUser.email+" para cambiar la clave");
@@ -1714,8 +1723,9 @@ function cotSheet(e){
                : facturado(e) ? "Borrador · el expediente ya está facturado" : "Borrador · no cuenta para totales";
 
   return `<div class="cotwrap">
-    <div style="width:760px;max-width:100%;margin-bottom:12px">
+    <div class="row" style="width:760px;max-width:100%;margin-bottom:12px;justify-content:space-between">
       <button class="btn sec" onclick="cerrarCot()">← Cotizaciones</button>
+      ${!esFact && e.cotizaciones.length>1 ? `<button class="btn sec sm" style="color:var(--red)" onclick="borrarCot('${e.id}','${q.id}')">Eliminar cotización</button>` : ""}
     </div>
     <div class="cotbar">
       <div class="row">
