@@ -580,11 +580,52 @@ svg{display:block}
   .fgrid{grid-template-columns:minmax(0,1fr)}
   .chartcard,.movcard{min-width:0;overflow-x:auto}
 }
+/* WhatsApp */
+.btn.wa{background:#1f9d55;color:#fff}
+.btn.wa:hover{filter:brightness(1.05)}
+.icwa{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;margin-right:6px;vertical-align:-3px}
+/* Abonos por concepto */
+.pagtop{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.aviso-asig{display:flex;align-items:center;gap:12px;margin:12px 14px 4px;padding:12px 14px;border-radius:12px;background:var(--amber-soft);font-size:13px;line-height:1.4}
+.aviso-asig .tiny{color:var(--muted2);margin-top:2px}
+.sinasig{color:var(--amber);font-weight:700}
+.abhd{margin-top:16px;font-size:13px;line-height:1.4}
+.abhd span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.abtools{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 8px}
+.ablist{border:1px solid var(--line2);border-radius:12px;max-height:42vh;overflow:auto}
+.abrow{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid oklch(0.96 0.003 95)}
+.abrow:last-child{border-bottom:none}
+.abrow.on{background:oklch(0.97 0.02 250)}
+.abrow.mal .abm{border-color:var(--red);color:var(--red)}
+.abrow input[type=checkbox]{width:17px;height:17px;flex:none}
+.abrow label{cursor:pointer;min-width:0;font-size:13px;line-height:1.3}
+.abrow label small{display:block;font-size:11px;color:var(--muted)}
+.abrow .abm{width:118px;flex:none;text-align:right;padding:8px 10px;font-variant-numeric:tabular-nums}
+.absum{margin-top:10px;font-size:13px;padding:10px 12px;border-radius:10px;background:var(--mid)}
+.absum .mal{color:var(--red);font-weight:700}
+/* Fotos */
+.fotogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;padding:14px 16px}
+.foto{position:relative;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:var(--mid);cursor:pointer;border:1px solid var(--line2)}
+.foto img{width:100%;height:100%;object-fit:cover;display:block}
+.foto span{position:absolute;left:8px;top:8px;background:rgba(15,15,25,.7);color:#fff;font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:20px}
+.foto.add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-style:dashed;color:var(--muted)}
+.foto.add b{font-size:28px;font-weight:400;line-height:1}
+.foto.add small{font-size:12px;font-weight:600}
+.fotobig{display:block;max-width:100%;max-height:62vh;margin:0 auto;border-radius:10px}
+.portada{width:64px;height:64px;border-radius:12px;object-fit:cover;flex:none;cursor:pointer;border:1px solid var(--line2)}
 .elegircli{margin-top:10px;max-height:46vh;overflow:auto;border:1px solid var(--line2);border-radius:12px}
 .igrid1{display:block;margin-top:16px}
 .sver{padding:0 16px 8px;font-size:10.5px;font-weight:700;color:var(--faint);letter-spacing:.4px}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(90px);background:var(--navy);color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;font-weight:700;z-index:200;transition:transform .28s cubic-bezier(.2,.9,.3,1.3);pointer-events:none;box-shadow:0 20px 50px rgba(15,15,25,.35)}
 #toast.on{transform:translateX(-50%) translateY(0)}
+/* Celular: abonos, fotos (van después de sus estilos base para ganarles) */
+@media(max-width:900px){
+  .fotogrid{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
+  .portada{width:52px;height:52px}
+  .abrow .abm{width:104px}
+  .pagtop{grid-template-columns:1fr}
+  .aviso-asig{flex-wrap:wrap}
+}
 ::-webkit-scrollbar{width:9px;height:9px}
 ::-webkit-scrollbar-thumb{background:oklch(0.82 0.005 90);border-radius:9px}
 
@@ -793,6 +834,8 @@ function migrar(db){
     e.factura = e.factura || {activa:false, numero:"", fecha:""};
     // Facturas antiguas: se amarran a la cotización que estaba activa.
     if(e.factura.activa && !e.factura.cotId) e.factura.cotId = e.cotActiva;
+    // Cada concepto lleva un id fijo: los abonos se aplican a conceptos por ese id.
+    (e.cotizaciones||[]).forEach(q=>(q.lineas||[]).forEach(l=>{ if(l && !l.id) l.id = uid(); }));
   });
   db.plantillas.forEach(p=>{ p.lineas = p.lineas || []; });
   db.clientes.forEach(c=>{ c.id = idSeguro(c.id); });
@@ -896,7 +939,8 @@ function parseNum(v){
   return isNaN(n) ? 0 : Math.round((neg?-n:n)*100)/100;
 }
 function money(n){ return DB.settings.moneda+" "+fmtNum(n); }
-function today(){return new Date().toISOString().slice(0,10)}
+/* Fecha LOCAL (RD es UTC-4): con toISOString(), después de las 8 p. m. salía el día siguiente. */
+function today(){ const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*6e4).toISOString().slice(0,10); }
 function fdate(d){
   if(!d) return "—";
   const [y,m,dd]=d.split("-");
@@ -1510,7 +1554,9 @@ function borrarCot(eid,cid){
   const e=expediente(eid); if(!e) return;
   if(e.cotizaciones.length<=1){ toast("El expediente debe tener al menos una cotización"); return; }
   if(facturado(e) && e.factura.cotId===cid){ toast("No se puede eliminar la cotización facturada"); return; }
-  if(!confirm("¿Eliminar esta cotización?")) return;
+  if(!confirm("¿Eliminar esta cotización?\n\nQueda guardada en «Elementos eliminados» por si hay que recuperarla.")) return;
+  const q = e.cotizaciones.find(c=>c.id===cid);
+  if(q) aPapelera("cotizacion", q.numero+" · "+e.titulo, {expId:e.id, cot:q});
   e.cotizaciones = e.cotizaciones.filter(c=>c.id!==cid);
   if(e.cotActiva===cid) e.cotActiva=e.cotizaciones[0].id;
   if(state.cotOpen===cid) state.cotOpen=null;
@@ -1529,12 +1575,16 @@ function renderDetalle(){
   const c = cliente(e.clienteId);
   const vp = remVencidos(e).length;
   const esFact = e.factura && e.factura.activa;
-  const T = {cot:"Cotización",pag:"Pagos",rem:"Recordatorios",det:"Detalles"};
+  const T = {cot:"Cotización",pag:"Pagos",fot:"Fotos",rem:"Recordatorios",det:"Detalles"};
+  if(FOTOS[e.id]===undefined) cargarFotos(e.id);
+  const F = Array.isArray(FOTOS[e.id]) ? FOTOS[e.id] : [];
 
   $("detail").innerHTML = `<div class="dwrap">
     <div class="crumb"><a onclick="volverModulo()">‹ ${NOMBRE_MOD[moduloOrigen()]}</a><span>›</span>
       <a onclick="volverCliente()">${esc(c?c.nombre:"—")}</a><span>›</span><b>${esc(e.titulo)}</b></div>
     <div class="dtop">
+      <div class="row" style="gap:14px;align-items:flex-start">
+      ${F.length?`<img class="portada" src="${F[0].data}" alt="" onclick="setTab('fot')" title="Ver fotos">`:""}
       <div>
         <div class="row" style="gap:10px">
           <h1 class="dtitle">${esc(e.titulo)}</h1>
@@ -1546,20 +1596,23 @@ function renderDetalle(){
           <span>${esc(c?c.nombre:"—")}</span>
         </div>
       </div>
+      </div>
       <div class="row" style="gap:8px">
         <select style="width:auto;padding:9px 12px;font-size:12.5px;font-weight:700" onchange="cambiarEstado('${e.id}',this.value)">
           ${ESTADOS.map(s=>`<option ${e.estado===s?"selected":""}>${s}</option>`).join("")}
         </select>
         <button class="btn sec" onclick="imprimir('${e.id}')">${ICON.printer}Imprimir PDF</button>
+        <button class="btn wa" onclick="enviarWhatsApp('${e.id}')">${ICON_WA}WhatsApp</button>
         ${esFact?"":`<button class="btn acc" onclick="convertirFactura('${e.id}')">${ICON.invoice}Convertir en factura</button>`}
       </div>
     </div>
     <div class="tabs">
       ${Object.keys(T).map(k=>`<span class="tab ${state.tab===k?"on":""}" onclick="setTab('${k}')">${T[k]}${
         k==="rem"&&vp?`<span class="badge2">${vp}</span>`:""}${
-        k==="pag"&&(e.pagos||[]).length?`<span class="muted" style="font-weight:400"> (${e.pagos.length})</span>`:""}</span>`).join("")}
+        k==="pag"&&(e.pagos||[]).length?`<span class="muted" style="font-weight:400"> (${e.pagos.length})</span>`:""}${
+        k==="fot"&&F.length?`<span class="muted" style="font-weight:400"> (${F.length})</span>`:""}</span>`).join("")}
     </div>
-    ${state.tab==="cot"?tabCot(e):state.tab==="pag"?tabPag(e):state.tab==="rem"?tabRem(e):tabDet(e)}
+    ${state.tab==="cot"?tabCot(e):state.tab==="pag"?tabPag(e):state.tab==="fot"?tabFot(e):state.tab==="rem"?tabRem(e):tabDet(e)}
   </div>`;
 }
 
@@ -1670,7 +1723,7 @@ function cotSheet(e){
           <div class="rows">
             <div><span class="lbl">No.</span> <b>${esc(num)}</b></div>
             <div><span class="lbl">Fecha</span> <b>${fshort(fecha)}</b></div>
-            ${esFact?"":`<div><span class="lbl">Válida hasta</span> <b>${fshort(vence)}</b></div>`}
+            ${esFact?`<div><span class="lbl">Condición</span> <b>Crédito</b></div>`:`<div><span class="lbl">Válida hasta</span> <b>${fshort(vence)}</b></div>`}
           </div>
         </div>
       </div>
@@ -1722,24 +1775,26 @@ function tabPag(e){
   const P = (e.pagos||[]).slice().sort((a,b)=>(b.fecha||"").localeCompare(a.fecha||""));
   const prox = remPend(e).filter(r=>r.fecha).sort((a,b)=>a.fecha.localeCompare(b.fecha))[0];
   const dias = prox ? Math.round((Date.parse(prox.fecha)-Date.now())/864e5) : null;
-  return `<div class="g2">
-    <div class="card">
-      <div class="card-hd"><div class="t">Historial de pagos</div>
-        <button class="btn acc sm" onclick="nuevoPago('${e.id}')">+ Registrar abono</button></div>
-      <div class="paylist">${P.length?P.map(p=>`
-        <div class="payrow">
-          <div class="ic"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div>
-          <div class="grow"><div class="m">${esc(p.metodo||"Abono")}${p.concepto?" · "+esc(p.concepto):""}</div><div class="f">${fshort(p.fecha)}</div></div>
-          <div class="amt">${money(p.monto)}</div>
-          <button class="btn gh" onclick="delPago('${e.id}','${p.id}')">✕</button>
-        </div>`).join(""):`<div class="empty">Sin abonos registrados.</div>`}</div>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:14px">
+  const C = estadoConceptos(e).filter(x=>x.deuda>0 || x.pagado>0);
+  const libre = sinAsignar(e), q = cotBase(e);
+  const sum = k => r2(C.reduce((s,x)=>s+x[k],0));
+  const nombreLinea = {}; (q.lineas||[]).forEach(l=>nombreLinea[l.id]=l.concepto||"(sin nombre)");
+  const detalleAbono = p => {
+    const partes = (p.asign||[]).filter(a=>nombreLinea[a.id]!==undefined).map(a=>esc(nombreLinea[a.id])+" "+fmtNum(a.m));
+    const sa = r2(p.monto - (p.asign||[]).filter(a=>nombreLinea[a.id]!==undefined).reduce((s,a)=>s+Number(a.m||0),0));
+    if(sa>0.004) partes.push(`<span class="sinasig">Sin asignar ${fmtNum(sa)}</span>`);
+    return partes.join(" · ");
+  };
+  return `<div class="pagtop">
       <div class="paycard">
         <div class="cap">Saldo pendiente</div>
         <div class="big" style="color:${bal>0?"var(--red)":"var(--green)"}">${money(bal)}</div>
         <div class="paybar"><i style="width:${pct}%"></i></div>
-        <div style="font-size:11.5px;color:var(--muted);margin-top:7px">Abonado ${money(tp)} de ${money(tr)}</div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:7px">Abonado ${money(tp)} de ${money(tr)}${libre>0?` · ${money(libre)} sin asignar`:""}</div>
+        <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap">
+          <button class="btn acc sm" onclick="nuevoPago('${e.id}')">+ Registrar abono</button>
+          <button class="btn wa sm" onclick="enviarWhatsApp('${e.id}','cuenta')">${ICON_WA}Estado de cuenta</button>
+        </div>
       </div>
       <div class="paycard">
         <div class="cap">Próximo recordatorio</div>
@@ -1747,6 +1802,33 @@ function tabPag(e){
         <div style="font-size:11.5px;margin-top:3px;font-weight:600;color:${dias!==null&&dias<=3?"var(--amber)":"var(--muted)"}">${prox?(dias<0?"Vencido":dias===0?"Hoy":"En "+dias+" día"+(dias!==1?"s":"")):"Sin recordatorios con fecha"}</div>
       </div>
     </div>
+    <div class="card">
+      <div class="card-hd"><div class="t">Estado por concepto</div>
+        <span class="tiny muted">${facturado(e)?"Factura "+esc(e.factura.numero)+" · a crédito":"Cotización "+esc(q.numero)}</span></div>
+      ${libre>0?`<div class="aviso-asig">
+        <div class="grow"><b>${money(libre)}</b> recibido${libre!==1?"s":""} sin asignar a conceptos.<div class="tiny">Ya cuenta en el saldo; falta decir a qué conceptos corresponde.</div></div>
+        <button class="btn acc sm" onclick="asignarSaldo('${e.id}')">Asignar</button></div>`:""}
+      ${C.length?`<table class="tbl">
+        <thead><tr><th>Concepto</th><th class="num">Total</th><th class="num">Pagado</th><th class="num">Pendiente</th><th>Estado</th></tr></thead>
+        <tbody>${C.map(x=>{ const st = x.pend<=0.004?["Pagado","b-aprobado"]:x.pagado>0?["Parcial","b-transito"]:["Pendiente","b-prospecto"];
+          return `<tr><td><b>${esc(x.l.concepto||"(sin nombre)")}</b></td><td class="num">${money(x.deuda)}</td>
+            <td class="num" style="color:var(--green)">${x.pagado?money(x.pagado):"—"}</td>
+            <td class="num" style="${x.pend>0?"color:var(--red);font-weight:700":""}">${x.pend>0?money(x.pend):"—"}</td>
+            <td><span class="badge ${st[1]}">${st[0]}</span></td></tr>`; }).join("")}</tbody>
+        <tfoot><tr><td>Totales</td><td class="num">${money(sum("deuda"))}</td><td class="num">${money(sum("pagado"))}</td><td class="num">${money(sum("pend"))}</td><td></td></tr></tfoot>
+      </table>`:`<div class="empty">La cotización no tiene conceptos con monto.</div>`}
+    </div>
+  <div class="card" style="margin-top:16px">
+    <div class="card-hd"><div class="t">Historial de abonos</div></div>
+    <div class="paylist">${P.length?P.map(p=>`
+      <div class="payrow">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div>
+        <div class="grow"><div class="m">${esc(p.metodo||"Abono")}${p.concepto?" · "+esc(p.concepto):""}</div>
+          <div class="f">${fshort(p.fecha)}${(d=>d?" · "+d:"")(detalleAbono(p))}</div></div>
+        <div class="amt">${money(p.monto)}</div>
+        <button class="btn gh" title="Editar / asignar" onclick="nuevoPago('${e.id}','${p.id}')">✎</button>
+        <button class="btn gh" title="Eliminar" onclick="delPago('${e.id}','${p.id}')">✕</button>
+      </div>`).join(""):`<div class="empty">Sin abonos registrados.</div>`}</div>
   </div>`;
 }
 
@@ -2106,7 +2188,9 @@ function updCliente(id){
 }
 function borrarCliente(id){
   const n = expsDe(id).length;
-  if(!confirm(`¿Eliminar este cliente y sus ${n} expediente(s)? Esta acción no se puede deshacer.`)) return;
+  if(!confirm(`¿Eliminar este cliente y sus ${n} expediente(s)?\n\nQueda guardado en «Elementos eliminados» por si hay que recuperarlo.`)) return;
+  const c = cliente(id);
+  if(c) aPapelera("cliente", c.nombre+(n?` · ${n} expediente${n!==1?"s":""}`:""), {cliente:c, expedientes:expsDe(id)});
   DB.expedientes = DB.expedientes.filter(e=>e.clienteId!==id);
   DB.clientes = DB.clientes.filter(c=>c.id!==id);
   if(state.cli===id){state.cli=null;state.exp=null}
@@ -2176,16 +2260,32 @@ function saveExpediente(){
 }
 function setExp(id,k,v){ const e=expediente(id); if(e){ e[k]=v; renderAll(); } }
 function setCot(id,k,v){ const e=expediente(id); if(e){ curCot(e)[k]=v; save(); } }
+/* Mientras el cliente no aprueba, es cotización. Al aprobarse se convierte en factura,
+   siempre A CRÉDITO: se va saldando con abonos (por monto o por concepto). */
+function emitirFactura(e, q){
+  const s = DB.settings;
+  e.cotActiva = q.id;
+  e.factura = {activa:true, numero:"FAC-"+String(s.contador).padStart(4,"0"), fecha:today(), cotId:q.id, condicion:"Crédito"};
+  s.contador++;
+  if(!e.aprobadoEn) e.aprobadoEn = today();
+}
 function cambiarEstado(id,v){
   const e=expediente(id); if(!e) return;
   e.estado = v;
   // Al salir de cotización queda registrada la fecha con la que entra a Finanzas
   if(esAprobado(e) && !e.aprobadoEn) e.aprobadoEn = today();
+  if(esAprobado(e) && !facturado(e)){
+    emitirFactura(e, cotBase(e));
+    toast("Aprobado: se generó la factura "+e.factura.numero+" (a crédito)");
+  }
   renderAll();
 }
 function borrarExpediente(id){
-  if(!confirm("¿Eliminar este expediente con su cotización, pagos y recordatorios?")) return;
-  DB.expedientes = DB.expedientes.filter(e=>e.id!==id);
+  if(!confirm("¿Eliminar este expediente con su cotización, pagos y recordatorios?\n\nQueda guardado en «Elementos eliminados» por si hay que recuperarlo.")) return;
+  const e = expediente(id); if(!e) return;
+  const c = cliente(e.clienteId);
+  aPapelera("expediente", e.titulo+(c?" · "+c.nombre:""), {exp:e});
+  DB.expedientes = DB.expedientes.filter(x=>x.id!==id);
   if(state.exp===id) state.exp=null;
   renderAll(); toast("Expediente eliminado");
 }
@@ -2193,14 +2293,10 @@ function convertirFactura(id){
   const e = expediente(id); if(!e) return;
   // Se factura la cotización que se está viendo (o la activa si no hay ninguna abierta).
   const q = curCot(e);
-  if(!confirm(`¿Convertir la cotización ${q.numero} (${money(totalCotDe(q))}) en factura?\n\nEsto marca el expediente como aprobado y habilita el registro de abonos contra la factura.`)) return;
-  const s = DB.settings;
-  e.cotActiva = q.id;
-  e.factura = {activa:true, numero:"FAC-"+String(s.contador).padStart(4,"0"), fecha:today(), cotId:q.id};
-  s.contador++;
+  if(!confirm(`¿Convertir la cotización ${q.numero} (${money(totalCotDe(q))}) en factura a crédito?\n\nEsto marca el expediente como aprobado y habilita los abonos contra la factura.`)) return;
+  emitirFactura(e, q);
   if(e.estado==="Prospecto"||e.estado==="Cotizado") e.estado="Aprobado";
-  if(!e.aprobadoEn) e.aprobadoEn = today();
-  state.tab="pag"; renderAll(); toast("Factura "+e.factura.numero+" generada");
+  state.tab="pag"; renderAll(); toast("Factura "+e.factura.numero+" generada (a crédito)");
 }
 
 /* ================= LÍNEAS ================= */
@@ -2240,7 +2336,7 @@ function dropCopia(inp){
 function addLinea(id){
   const e=expediente(id);
   const primera = !curCot(e).lineas.length;
-  curCot(e).lineas.push({concepto:"",monto:0,real:null});
+  curCot(e).lineas.push({id:uid(),concepto:"",monto:0,real:null});
   const i = curCot(e).lineas.length-1;
   const body = $("cotBody");
   if(body && !primera){
@@ -2273,7 +2369,13 @@ function syncCot(e, i){
   if($("tGrand")) $("tGrand").textContent = money(esFact?tr:tc);
   renderKPIs(); renderClientes(); renderExpedientes();
 }
-function delLinea(id,i){ const e=expediente(id); curCot(e).lineas.splice(i,1); renderAll(); }
+function delLinea(id,i){
+  const e=expediente(id), q=curCot(e), l=q.lineas[i];
+  if(l && q.id===cotBase(e).id && l.id && pagadoLinea(e,l.id)>0){
+    toast("Este concepto tiene abonos aplicados. Quítalos en Pagos antes de eliminarlo."); return;
+  }
+  q.lineas.splice(i,1); renderAll();
+}
 
 /* ================= PLANTILLAS =================
    Una plantilla es una lista de conceptos con montos sugeridos.
@@ -2282,7 +2384,7 @@ function delLinea(id,i){ const e=expediente(id); curCot(e).lineas.splice(i,1); r
 function plTotal(p){ return (p.lineas||[]).reduce((s,l)=>s+(Number(l.monto)||0),0); }
 function plantilla(id){ return DB.plantillas.find(p=>p.id===id); }
 function plantillaDef(){ return plantilla(DB.settings.plantillaDef) || DB.plantillas[0] || null; }
-function copiarLineas(p){ return (p?p.lineas:[]).map(l=>({concepto:l.concepto, monto:Number(l.monto)||0, real:null})); }
+function copiarLineas(p){ return (p?p.lineas:[]).map(l=>({id:uid(), concepto:l.concepto, monto:Number(l.monto)||0, real:null})); }
 
 function cargarPlantilla(id){
   if(!DB.plantillas.length){ toast("No hay plantillas. Créalas en el menú Plantillas."); return; }
@@ -2302,6 +2404,9 @@ function aplicarPlantilla(eid,pid){
   const e = expediente(eid), p = plantilla(pid); if(!e||!p) return;
   const repl = $("mRepl") ? $("mRepl").checked : true;
   const cot = curCot(e);
+  if(repl && cot.id===cotBase(e).id && cot.lineas.some(l=>l.id && pagadoLinea(e,l.id)>0)){
+    toast("Esta cotización tiene abonos aplicados a sus conceptos: usa «agregar al final» en vez de reemplazar."); return;
+  }
   if(repl && cot.lineas.some(l=>l.real!==null && l.real!==undefined && l.real!=="") &&
      !confirm("Esta cotización ya tiene montos reales anotados.\n\n¿Reemplazarlos con los conceptos de la plantilla?")) return;
   cot.lineas = repl ? copiarLineas(p) : cot.lineas.concat(copiarLineas(p));
@@ -2438,6 +2543,7 @@ function plDuplicar(){
 function plBorrar(){
   const p=plActual(); if(!p) return;
   if(!confirm(`¿Eliminar la plantilla «${p.nombre}»?\n\nLas cotizaciones creadas con ella no se afectan.`)) return;
+  aPapelera("plantilla", p.nombre, {plantilla:p});
   DB.plantillas = DB.plantillas.filter(x=>x.id!==p.id);
   if(DB.settings.plantillaDef===p.id) DB.settings.plantillaDef = DB.plantillas[0]?DB.plantillas[0].id:"";
   state.plSel = DB.settings.plantillaDef || null; save(); renderPlantillas();
@@ -2451,34 +2557,176 @@ function nuevaPlantilla(){
 }
 
 /* ================= PAGOS ================= */
-function nuevoPago(id){
-  const e = expediente(id), bal = balance(e);
-  const conceptos = (cotBase(e).lineas||[]).map(l=>`<option value="${esc(l.concepto)}">`).join("");
-  modal("Registrar abono",
-    `<div class="fgrid">
-       <div class="f"><label>Monto *</label><input id="mMonto" inputmode="decimal" placeholder="0.00" onfocus="rawFocus(this)" onblur="fmtBlur(this)"></div>
-       <div class="f"><label>Fecha</label><input id="mFecha" type="date" value="${today()}"></div>
-     </div>
-     <div class="f" style="margin-top:10px"><label>Concepto</label>
-       <input id="mConc" list="lstConc" placeholder="Ej: Adelanto vehículo y dealer">
-       <datalist id="lstConc">${conceptos}</datalist></div>
-     <div class="f" style="margin-top:10px"><label>Método</label>
-       <select id="mMet"><option>Transferencia</option><option>Efectivo</option><option>Cheque</option><option>Depósito</option><option>Otro</option></select></div>
-     <p class="tiny muted" style="margin-top:12px">Balance pendiente actual: <b>${money(Math.max(0,bal))}</b></p>`,
-    `<button class="btn sec" onclick="closeModal()">Cancelar</button>
-     <button class="btn ok" onclick="savePago('${id}')">Registrar abono</button>`);
+/* Registrar (o editar) un abono. El monto puede quedar SIN ASIGNAR, aplicarse a
+   conceptos marcados (completos o en parte) o repartirse en proporción. */
+let ABONO = null;
+const METODOS = ["Transferencia","Efectivo","Cheque","Depósito","Otro"];
+function filasAbono(e, p){
+  // Lo pendiente de cada concepto SIN contar este mismo abono (al editar).
+  return estadoConceptos(e).filter(x=>x.deuda>0).map(x=>{
+    const ya = p ? r2((p.asign||[]).filter(a=>a.id===x.id).reduce((s,a)=>s+Number(a.m||0),0)) : 0;
+    return {id:x.id, nombre:x.l.concepto||"(sin nombre)", max:r2(x.deuda - pagadoLinea(e,x.id,p&&p.id)), ya};
+  }).filter(f=>f.max>0.004 || f.ya>0);
 }
-function savePago(id){
-  const m = parseNum($("mMonto").value);
-  if(!m || m<=0){ toast("Escribe un monto válido"); return; }
-  const e = expediente(id);
-  e.pagos.push({id:uid(), monto:m, fecha:$("mFecha").value||today(),
-                concepto:$("mConc").value.trim(), metodo:$("mMet").value});
-  closeModal(true); renderAll(); toast("Abono registrado");
+function listaAbonoHTML(filas){
+  return filas.length ? filas.map((f,i)=>`
+    <div class="abrow ${f.ya>0?"on":""}" id="abR${i}">
+      <input type="checkbox" id="abC${i}" ${f.ya>0?"checked":""} onchange="abonoMarcar(${i},this.checked)">
+      <label for="abC${i}" class="grow"><b>${esc(f.nombre)}</b><small>Pendiente ${money(f.max)}</small></label>
+      <input class="abm" id="abM${i}" inputmode="decimal" placeholder="0.00" value="${f.ya>0?fmtNum(f.ya):""}"
+        oninput="abonoCalc()" onfocus="rawFocus(this)" onblur="fmtBlur(this);abonoCalc()">
+    </div>`).join("") : `<div class="empty">No hay conceptos pendientes.</div>`;
+}
+function nuevoPago(id, pid){
+  const e = expediente(id); if(!e) return;
+  const p = pid ? (e.pagos||[]).find(x=>x.id===pid) : null;
+  if(pid && !p) return;
+  const filas = filasAbono(e, p);
+  ABONO = {eid:id, pid:p?p.id:null, filas, montoManual:!!p, asignar:false};
+  modal(p?"Editar abono":"Registrar abono",
+    `<div class="fgrid">
+       <div class="f"><label>Monto recibido *</label><input id="mMonto" inputmode="decimal" placeholder="0.00" value="${p?fmtNum(p.monto):""}"
+         oninput="ABONO.montoManual=this.value.trim()!=='';abonoCalc()" onfocus="rawFocus(this)" onblur="fmtBlur(this);abonoCalc()"></div>
+       <div class="f"><label>Fecha</label><input id="mFecha" type="date" value="${p?esc(p.fecha):today()}"></div>
+       <div class="f"><label>Método</label><select id="mMet">${METODOS.map(m=>`<option ${p&&p.metodo===m?"selected":""}>${m}</option>`).join("")}</select></div>
+       <div class="f"><label>Nota</label><input id="mConc" value="${p?esc(p.concepto||""):""}" placeholder="Opcional"></div>
+     </div>
+     <div class="abhd"><b>¿A qué conceptos corresponde?</b>
+       <span>Opcional. Si aún no sabes cómo repartirlo, déjalo sin asignar y lo asignas después.</span></div>
+     <div class="abtools">
+       <button class="btn sec sm" onclick="abonoTodos()">Marcar todos</button>
+       <button class="btn sec sm" onclick="abonoProporcional()">Repartir en proporción</button>
+       <button class="btn sec sm" onclick="abonoLimpiar()">Quitar marcas</button></div>
+     <div class="ablist">${listaAbonoHTML(filas)}</div>
+     <div class="absum" id="abSum"></div>`,
+    `<button class="btn sec" onclick="closeModal()">Cancelar</button>
+     <button class="btn ok" onclick="savePago()">${p?"Guardar cambios":"Registrar abono"}</button>`, true);
+  abonoCalc();
+}
+/* Reparte los abonos que están sin asignar (de uno o varios pagos) entre conceptos. */
+function asignarSaldo(eid){
+  const e = expediente(eid); if(!e) return;
+  limpiarAsignaciones(e);
+  const libre = sinAsignar(e); if(libre<=0){ toast("No hay montos sin asignar"); return; }
+  const filas = filasAbono(e, null);
+  ABONO = {eid, pid:null, filas, montoManual:true, asignar:true, libre};
+  modal("Asignar abonos a conceptos",
+    `<p style="font-size:13.5px;line-height:1.5">Hay <b>${money(libre)}</b> recibidos sin asignar. Marca a qué conceptos corresponden
+       (completos o una parte). Lo que no asignes queda pendiente de asignar.</p>
+     <input type="hidden" id="mMonto" value="${libre}">
+     <div class="abtools">
+       <button class="btn sec sm" onclick="abonoProporcional()">Repartir en proporción</button>
+       <button class="btn sec sm" onclick="abonoLimpiar()">Quitar marcas</button></div>
+     <div class="ablist">${listaAbonoHTML(filas)}</div>
+     <div class="absum" id="abSum"></div>`,
+    `<button class="btn sec" onclick="closeModal()">Cancelar</button>
+     <button class="btn ok" onclick="guardarAsignacion()">Asignar</button>`, true);
+  abonoCalc();
+}
+function abonoVals(){ return ABONO.filas.map((f,i)=>{ const el=$("abM"+i); return el ? parseNum(el.value) : 0; }); }
+function abonoMonto(){ const el=$("mMonto"); return el ? parseNum(el.value) : 0; }
+function abonoMarcar(i, on){
+  const f = ABONO.filas[i], el = $("abM"+i); if(!f||!el) return;
+  if(!on){ el.value = ""; abonoCalc(); return; }
+  const vals = abonoVals(); vals[i] = 0;
+  const otros = vals.reduce((s,v)=>s+v,0), resto = r2(abonoMonto()-otros);
+  el.value = fmtNum(ABONO.montoManual && resto>0 ? Math.min(f.max, resto) : f.max);
+  abonoCalc();
+}
+function abonoTodos(){
+  if(ABONO.montoManual && abonoMonto()>0){ ABONO.filas.forEach((f,i)=>{ const c=$("abC"+i); if(c) c.checked=true; }); abonoProporcional(); return; }
+  ABONO.filas.forEach((f,i)=>{ const c=$("abC"+i), el=$("abM"+i); if(c&&el){ c.checked=true; el.value=fmtNum(f.max); } });
+  abonoCalc();
+}
+function abonoLimpiar(){ ABONO.filas.forEach((f,i)=>{ const c=$("abC"+i), el=$("abM"+i); if(c) c.checked=false; if(el) el.value=""; }); abonoCalc(); }
+/* Reparte el monto recibido entre los conceptos marcados (o todos si no hay marcados)
+   en proporción a lo que cada uno tiene pendiente. Si sobra, queda sin asignar. */
+function abonoProporcional(){
+  const monto = abonoMonto();
+  if(!(monto>0)){ toast("Escribe primero el monto recibido"); return; }
+  let idx = ABONO.filas.map((f,i)=>i).filter(i=>$("abC"+i)&&$("abC"+i).checked);
+  if(!idx.length) idx = ABONO.filas.map((f,i)=>i);
+  const tot = idx.reduce((s,i)=>s+ABONO.filas[i].max,0);
+  if(tot<=0) return;
+  const usar = Math.min(monto, tot);
+  let puesto = 0;
+  idx.forEach((i,k)=>{
+    const f = ABONO.filas[i];
+    let v = k===idx.length-1 ? r2(usar-puesto) : Math.floor(usar*f.max/tot*100)/100;
+    v = Math.min(f.max, Math.max(0, v)); puesto = r2(puesto+v);
+    $("abC"+i).checked = v>0; $("abM"+i).value = v>0 ? fmtNum(v) : "";
+  });
+  abonoCalc();
+}
+function abonoCalc(){
+  if(!ABONO) return;
+  const vals = abonoVals();
+  let exceso = false;
+  ABONO.filas.forEach((f,i)=>{
+    const row=$("abR"+i), c=$("abC"+i); if(!row) return;
+    const v = vals[i];
+    if(c) c.checked = v>0;
+    row.classList.toggle("on", v>0);
+    const pasa = v > f.max+0.004; row.classList.toggle("mal", pasa); if(pasa) exceso = true;
+  });
+  const aplicado = r2(vals.reduce((s,v)=>s+v,0));
+  // Sin monto escrito a mano, el monto recibido es la suma de lo marcado.
+  const auto = !ABONO.montoManual && !ABONO.asignar;
+  if(auto){ const m=$("mMonto"); if(m) m.value = aplicado>0 ? fmtNum(aplicado) : ""; }
+  const monto = auto ? aplicado : abonoMonto(), libre = r2(monto-aplicado);
+  let html;
+  if(exceso) html = `<span class="mal">Hay conceptos con más de lo que tienen pendiente.</span>`;
+  else if(libre < -0.004) html = `<span class="mal">Lo aplicado (${money(aplicado)}) es mayor que ${ABONO.asignar?"lo disponible":"el monto recibido"} (${money(monto)}).</span>`;
+  else html = `Aplicado a conceptos: <b>${money(aplicado)}</b>${libre>0.004?` · ${ABONO.asignar?"Queda sin asignar":"Sin asignar"}: <b>${money(libre)}</b>`:""}`;
+  const s=$("abSum"); if(s) s.innerHTML = html;
+  ABONO.ok = !exceso && libre >= -0.004;
+}
+function asignacionDeModal(){
+  return ABONO.filas.map((f,i)=>({id:f.id, m:r2(parseNum($("abM"+i).value))})).filter(a=>a.m>0);
+}
+function savePago(){
+  if(!ABONO) return;
+  abonoCalc();
+  const e = expediente(ABONO.eid); if(!e) return;
+  const asign = asignacionDeModal();
+  let m = abonoMonto();
+  if(!(m>0)) m = r2(asign.reduce((s,a)=>s+a.m,0));
+  if(!(m>0)){ toast("Escribe el monto recibido o marca conceptos"); return; }
+  if(!ABONO.ok){ toast("Revisa los montos aplicados"); return; }
+  const datos = {monto:m, fecha:$("mFecha").value||today(), concepto:$("mConc").value.trim(), metodo:$("mMet").value, asign};
+  if(ABONO.pid){ Object.assign(e.pagos.find(p=>p.id===ABONO.pid), datos); }
+  else e.pagos.push({id:uid(), ...datos});
+  const editado = !!ABONO.pid; ABONO = null;
+  closeModal(true); renderAll(); toast(editado?"Abono actualizado":"Abono registrado");
+}
+function guardarAsignacion(){
+  if(!ABONO) return;
+  abonoCalc();
+  if(!ABONO.ok){ toast("Revisa los montos aplicados"); return; }
+  const e = expediente(ABONO.eid); if(!e) return;
+  const nuevas = asignacionDeModal();
+  if(!nuevas.length){ toast("Marca al menos un concepto"); return; }
+  // Se toma lo libre de los abonos más antiguos primero.
+  const pagos = e.pagos.slice().sort((a,b)=>(a.fecha||"").localeCompare(b.fecha||""));
+  for(const a of nuevas){
+    let falta = a.m;
+    for(const p of pagos){
+      if(falta<=0.004) break;
+      const libreP = r2(Number(p.monto||0) - asignado(p)); if(libreP<=0.004) continue;
+      const toma = r2(Math.min(libreP, falta));
+      p.asign = p.asign || [];
+      const ex = p.asign.find(x=>x.id===a.id);
+      if(ex) ex.m = r2(ex.m + toma); else p.asign.push({id:a.id, m:toma});
+      falta = r2(falta - toma);
+    }
+  }
+  ABONO = null; closeModal(true); renderAll(); toast("Abonos asignados");
 }
 function delPago(eid,pid){
-  if(!confirm("¿Eliminar este abono?")) return;
-  const e = expediente(eid); e.pagos = e.pagos.filter(p=>p.id!==pid); renderAll();
+  if(!confirm("¿Eliminar este abono?\n\nQueda guardado en «Elementos eliminados» por si hay que recuperarlo.")) return;
+  const e = expediente(eid), p = e.pagos.find(x=>x.id===pid);
+  if(p) aPapelera("abono", money(p.monto)+" · "+fshort(p.fecha)+" · "+e.titulo, {expId:eid, pago:p});
+  e.pagos = e.pagos.filter(x=>x.id!==pid); renderAll();
 }
 
 /* ================= RECORDATORIOS ================= */
@@ -2507,7 +2755,9 @@ function toggleRem(eid,rid){
   r.hecho = !r.hecho; renderAll();
 }
 function delRem(eid,rid){
-  const e = expediente(eid); e.recordatorios = e.recordatorios.filter(r=>r.id!==rid); renderAll();
+  const e = expediente(eid), r = e.recordatorios.find(x=>x.id===rid);
+  if(r) aPapelera("recordatorio", r.texto+" · "+e.titulo, {expId:eid, rem:r});
+  e.recordatorios = e.recordatorios.filter(r=>r.id!==rid); renderAll();
 }
 function openRecordatorios(){ setView("rem"); }
 function renderRecPag(){
@@ -2896,6 +3146,12 @@ function renderAjustesPag(){
            <input type="file" accept=".json" onchange="importar(this)" style="display:none"></label>
        </div>
        <p class="tiny muted" style="padding:0 12px 12px">Exportar todo descarga una copia completa de tus datos (guárdala de vez en cuando). Importar JSON reemplaza TODO lo que hay en la nube, en todos tus dispositivos.</p>
+     </div>
+     <div class="card" style="margin-top:16px"><div class="card-hd"><h3>Elementos eliminados</h3></div>
+       <div class="row" style="padding:12px;gap:10px;flex-wrap:wrap">
+         <span class="tiny muted grow">Clientes, expedientes, cotizaciones, abonos, fotos y plantillas eliminados quedan guardados aquí, con fecha y usuario, por si hay que recuperarlos.</span>
+         <button class="btn sec sm" onclick="verEliminados()">Ver eliminados</button>
+       </div>
      </div>`,
     `<button class="btn sec" onclick="renderAjustesPag()">Descartar cambios</button>
      <button class="btn acc" onclick="saveAjustes()">Guardar</button>`,
@@ -2955,6 +3211,7 @@ function importar(inp){
       if(!d || !d.settings || !Array.isArray(d.clientes) || !Array.isArray(d.expedientes)) throw 0;
       if(!confirm(`Esto reemplazará TODOS los datos actuales —en la nube y en todos tus dispositivos— por los del archivo:\n\n• ${d.clientes.length} clientes\n• ${d.expedientes.length} expedientes\n\n¿Continuar?`)) return;
       try{ localStorage.setItem(KEY+"_prev", JSON.stringify(DB)); }catch(_){}
+      aPapelera("respaldo", `Datos antes de importar (${DB.clientes.length} clientes, ${DB.expedientes.length} expedientes)`, {...DB, settings:{...DB.settings, logo:null}});   // sin logo: cabe en 1 documento
       migrar(d); DB = d;
       Object.assign(state, {cli:null, exp:null, tab:"cot", cotOpen:null});
       closeModal(true); boot(); toast("Datos importados");
@@ -3044,7 +3301,7 @@ function imprimir(id){
       <div class="badge ${esFact?"f":""}">${esFact?"Factura":"Cotización"}</div>
       <div><span class="lbl">No.</span><b>${esc(num)}</b></div>
       <div style="margin-top:6px"><span class="lbl">Fecha</span>${fdate(fecha)}</div>
-      ${esFact?"":`<div style="margin-top:6px"><span class="lbl">Válida hasta</span>${fdate(vence)}</div>`}
+      ${esFact?`<div style="margin-top:6px"><span class="lbl">Condición</span>Crédito</div>`:`<div style="margin-top:6px"><span class="lbl">Válida hasta</span>${fdate(vence)}</div>`}
     </div>
   </div>
 
@@ -3119,6 +3376,269 @@ function pantallaBloqueo(){
     <button class="btn acc" style="width:100%;padding:14px" onclick="download('MIA-RD_datos_crudos_${today()}.json', DB._crudo)">Descargar mis datos</button>
     <p class="tiny muted" style="margin-top:14px;line-height:1.6">Envía ese archivo a soporte para recuperarlo.</p>`;
   paintLogos();
+}
+
+/* ================= CUENTAS POR COBRAR POR CONCEPTO =================
+   Cada abono puede repartirse entre los conceptos de la cotización facturada:
+   p.asign = [{id: id del concepto, m: monto}]. Lo que no se asigna sigue contando
+   para el saldo; solo falta decir a qué conceptos corresponde. */
+function r2(n){ return Math.round((Number(n)||0)*100)/100; }
+function deudaLinea(l){ return (l.real===null||l.real===undefined||l.real==="") ? (Number(l.monto)||0) : (Number(l.real)||0); }
+function asignado(p){ return r2((p.asign||[]).reduce((s,a)=>s+(Number(a.m)||0),0)); }
+function pagadoLinea(e, lid, excluirPago){
+  let t = 0;
+  (e.pagos||[]).forEach(p=>{ if(p.id===excluirPago) return; (p.asign||[]).forEach(a=>{ if(a.id===lid) t += Number(a.m)||0; }); });
+  return r2(t);
+}
+function estadoConceptos(e){
+  return (cotBase(e).lineas||[]).map(l=>{
+    if(!l.id) l.id = uid();
+    const deuda = r2(deudaLinea(l)), pagado = pagadoLinea(e, l.id);
+    return {l, id:l.id, deuda, pagado, pend:r2(Math.max(0, deuda-pagado))};
+  });
+}
+/* Recibido que todavía no está repartido entre conceptos (incluye lo que estaba
+   aplicado a un concepto que ya no existe en la cotización). */
+function sinAsignar(e){
+  const ids = new Set((cotBase(e).lineas||[]).map(l=>l.id));
+  let a = 0; (e.pagos||[]).forEach(p=>(p.asign||[]).forEach(x=>{ if(ids.has(x.id)) a += Number(x.m)||0; }));
+  return r2(Math.max(0, totalPag(e) - a));
+}
+/* Quita asignaciones a conceptos que ya no están en la cotización: ese dinero vuelve a "sin asignar". */
+function limpiarAsignaciones(e){
+  const ids = new Set((cotBase(e).lineas||[]).map(l=>l.id));
+  (e.pagos||[]).forEach(p=>{ if(p.asign) p.asign = p.asign.filter(a=>ids.has(a.id) && Number(a.m)>0); });
+}
+
+/* ================= ELEMENTOS ELIMINADOS (papelera) =================
+   Nada se borra del todo: lo eliminado se copia a {raíz}/main/papelera con fecha y
+   usuario, y se puede restaurar desde Ajustes → Elementos eliminados. */
+const PAPELERA_LOCAL = KEY+"_papelera";
+const refPapelera = () => FB.fs.collection(FB.db, RAIZ, "main", "papelera");
+function aPapelera(tipo, desc, datos){
+  const item = {id:uid(), tipo, desc:String(desc||"").slice(0,200), datos:JSON.stringify(datos),
+                borradoEn:new Date().toISOString(), por:(FB&&FB.auth&&FB.auth.currentUser&&FB.auth.currentUser.email)||""};
+  const local = ()=>{ try{ const a = JSON.parse(localStorage.getItem(PAPELERA_LOCAL)||"[]"); a.unshift(item); localStorage.setItem(PAPELERA_LOCAL, JSON.stringify(a.slice(0,60))); }catch(_){} };
+  if(NUBE.activa && FB){
+    FB.fs.setDoc(FB.fs.doc(FB.db, RAIZ, "main", "papelera", item.id), item).catch(err=>{ console.warn("papelera", err); local(); });
+  } else local();
+}
+const PAPEL_TIPO = {cliente:"Cliente", expediente:"Expediente", cotizacion:"Cotización", abono:"Abono", recordatorio:"Recordatorio", plantilla:"Plantilla", foto:"Foto", respaldo:"Respaldo completo"};
+let PAPEL = [];
+async function verEliminados(){
+  modal("Elementos eliminados", `<div id="papLista"><div class="empty">Cargando…</div></div>`,
+    `<button class="btn sec" onclick="closeModal()">Cerrar</button>`, true);
+  let items = [];
+  try{
+    if(NUBE.activa){
+      const qs = await FB.fs.getDocs(FB.fs.query(refPapelera(), FB.fs.orderBy("borradoEn","desc"), FB.fs.limit(80)));
+      items = qs.docs.map(d=>({...d.data(), id:d.id, nube:true}));
+    }
+  }catch(err){ console.warn(err); }
+  try{ items = items.concat(JSON.parse(localStorage.getItem(PAPELERA_LOCAL)||"[]").map(x=>({...x, nube:false}))); }catch(_){}
+  PAPEL = items;
+  const el = $("papLista"); if(!el) return;
+  el.innerHTML = items.length ? `<div class="ilist">${items.map((x,i)=>`
+    <div class="irow" style="cursor:default">
+      <div class="grow"><div class="nm trunc">${esc(x.desc||"—")}</div>
+        <div class="f">${esc(PAPEL_TIPO[x.tipo]||x.tipo)} · ${esc(new Date(x.borradoEn).toLocaleString("es-DO",{dateStyle:"medium",timeStyle:"short"}))}${x.por?" · "+esc(x.por):""}</div></div>
+      ${x.restaurado?`<span class="badge b-aprobado">Restaurado</span>`:
+        x.tipo==="respaldo"?`<button class="btn sec sm" onclick="descargarEliminado(${i})">Descargar</button>`:
+        `<button class="btn sec sm" onclick="restaurarEliminado(${i})">Restaurar</button>`}
+    </div>`).join("")}</div>
+    <p class="tiny muted" style="margin-top:10px">Se muestran los últimos 80. Todo lo eliminado se guarda en la nube con fecha y usuario.</p>`
+    : `<div class="empty">No hay elementos eliminados.</div>`;
+}
+function descargarEliminado(i){ const x=PAPEL[i]; if(x) download(`MIA-RD_${x.tipo}_${(x.borradoEn||"").slice(0,10)}.json`, x.datos); }
+async function restaurarEliminado(i){
+  const x = PAPEL[i]; if(!x) return;
+  let d; try{ d = JSON.parse(x.datos); }catch(_){ toast("No se pudo leer el elemento"); return; }
+  const exp = id => expediente(id);
+  let ok = true, msg = "Restaurado";
+  switch(x.tipo){
+    case "cliente":
+      if(!cliente(d.cliente.id)) DB.clientes.unshift(d.cliente);
+      (d.expedientes||[]).forEach(e=>{ if(!exp(e.id)) DB.expedientes.unshift(e); });
+      break;
+    case "expediente":
+      if(!cliente(d.exp.clienteId)){ ok=false; msg="Primero restaura el cliente de este expediente"; break; }
+      if(!exp(d.exp.id)) DB.expedientes.unshift(d.exp);
+      break;
+    case "cotizacion": case "abono": case "recordatorio": {
+      const e = exp(d.expId); if(!e){ ok=false; msg="El expediente ya no existe: restáuralo primero"; break; }
+      const [arr, obj] = x.tipo==="cotizacion"?[e.cotizaciones,d.cot]:x.tipo==="abono"?[e.pagos,d.pago]:[e.recordatorios,d.rem];
+      if(!arr.find(o=>o.id===obj.id)) arr.push(obj);
+      break; }
+    case "plantilla":
+      if(!plantilla(d.plantilla.id)) DB.plantillas.push(d.plantilla);
+      break;
+    case "foto":
+      if(!exp(d.foto.expId)){ ok=false; msg="El expediente ya no existe: restáuralo primero"; break; }
+      if(NUBE.activa){ const {id, ...f} = d.foto; FB.fs.setDoc(FB.fs.doc(FB.db, RAIZ, "main", "fotos", id), f).catch(err=>console.warn(err)); delete FOTOS[d.foto.expId]; }
+      break;
+    default: ok=false; msg="Este elemento no se puede restaurar aquí";
+  }
+  if(!ok){ toast(msg); return; }
+  migrar(DB); save(); renderAll();
+  x.restaurado = new Date().toISOString();
+  if(x.nube){ FB.fs.updateDoc(FB.fs.doc(FB.db, RAIZ, "main", "papelera", x.id), {restaurado:x.restaurado}).catch(err=>console.warn(err)); }
+  else { try{ const a = JSON.parse(localStorage.getItem(PAPELERA_LOCAL)||"[]"); const o=a.find(y=>y.id===x.id); if(o) o.restaurado=x.restaurado; localStorage.setItem(PAPELERA_LOCAL, JSON.stringify(a)); }catch(_){} }
+  verEliminados(); toast(msg);
+}
+
+/* ================= FOTOS DEL EXPEDIENTE =================
+   Hasta 5 por expediente. Se achican antes de guardarlas (máx. 1280 px, JPEG ~150 KB)
+   y cada una es un documento aparte en {raíz}/main/fotos: ningún documento pasa de
+   1 MB (límite de Firestore) y las fotos NO van al localStorage (~5 MB en total). */
+const MAX_FOTOS = 5, FOTOS = {};   // expId → "cargando" | [{id, data, fecha, orden}]
+const fotoSegura = v => typeof v==="string" && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(v);
+const refFotos = () => FB.fs.collection(FB.db, RAIZ, "main", "fotos");
+async function cargarFotos(eid, forzar){
+  if(!NUBE.activa || !FB){ FOTOS[eid] = []; return; }
+  if(FOTOS[eid] && FOTOS[eid]!=="cargando" && !forzar) return;
+  if(FOTOS[eid]==="cargando" && !forzar) return;
+  if(!forzar) FOTOS[eid] = "cargando";
+  try{
+    const qs = await FB.fs.getDocs(FB.fs.query(refFotos(), FB.fs.where("expId","==",eid)));
+    FOTOS[eid] = qs.docs.map(d=>({...d.data(), id:d.id})).filter(f=>fotoSegura(f.data))
+      .sort((a,b)=>(a.orden||0)-(b.orden||0) || (a.fecha||"").localeCompare(b.fecha||""));
+  }catch(err){ console.warn("fotos", err); FOTOS[eid] = []; }
+  if(state.exp===eid && !escribiendo()) renderDetalle();
+}
+function achicarFoto(file){
+  return new Promise((ok, mal)=>{
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = ()=>{
+      URL.revokeObjectURL(url);
+      let w = img.naturalWidth, h = img.naturalHeight; const M = 1280;
+      if(Math.max(w,h) > M){ const k = M/Math.max(w,h); w = Math.round(w*k); h = Math.round(h*k); }
+      const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+      const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0,0,w,h); cx.drawImage(img,0,0,w,h);
+      let q = 0.72, d = cv.toDataURL("image/jpeg", q);
+      while(d.length > 300000 && q > 0.42){ q -= 0.1; d = cv.toDataURL("image/jpeg", q); }
+      d.length > 900000 ? mal(new Error("muy grande")) : ok(d);
+    };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); mal(new Error("formato no soportado")); };
+    img.src = url;
+  });
+}
+async function subirFotos(eid, input){
+  const files = [...(input.files||[])]; input.value = "";
+  if(!NUBE.activa){ toast("Las fotos necesitan conexión con la nube"); return; }
+  const actuales = Array.isArray(FOTOS[eid]) ? FOTOS[eid] : [];
+  const libres = MAX_FOTOS - actuales.length;
+  if(libres <= 0){ toast("Máximo 5 fotos por expediente"); return; }
+  if(files.length > libres) toast(`Solo caben ${libres} foto${libres!==1?"s":""} más: se agregan las primeras`);
+  let n = 0;
+  for(const f of files.slice(0, libres)){
+    if(!/^image\//.test(f.type)){ toast("«"+f.name+"» no es una imagen"); continue; }
+    try{
+      const data = await achicarFoto(f);
+      const id = uid(), foto = {expId:eid, data, fecha:new Date().toISOString(), orden:actuales.length};
+      // Sin await: con o sin internet queda en la copia local y se sube sola.
+      FB.fs.setDoc(FB.fs.doc(FB.db, RAIZ, "main", "fotos", id), foto).catch(err=>{ console.warn(err); toast("Una foto no se pudo guardar en la nube"); });
+      actuales.push({...foto, id}); n++;
+    }catch(err){ toast("No se pudo usar «"+f.name+"»: "+err.message); }
+  }
+  FOTOS[eid] = actuales;
+  if(n){ toast(n+" foto"+(n!==1?"s":"")+" agregada"+(n!==1?"s":"")); renderDetalle(); }
+}
+function verFoto(eid, i){
+  const F = FOTOS[eid]; if(!Array.isArray(F) || !F[i]) return;
+  const nav = F.length>1 ? `<button class="btn sec sm" onclick="verFoto('${eid}',${(i-1+F.length)%F.length})">‹ Anterior</button>
+     <button class="btn sec sm" onclick="verFoto('${eid}',${(i+1)%F.length})">Siguiente ›</button>` : "";
+  modal("Foto del vehículo", `<img src="${F[i].data}" class="fotobig" alt="">
+    <p class="tiny muted" style="margin-top:8px;text-align:center">Foto ${i+1} de ${F.length}${i===0?" · principal":""}</p>`,
+    `<button class="btn sec sm" style="margin-right:auto;color:var(--red)" onclick="borrarFoto('${eid}',${i})">Eliminar</button>
+     ${i>0?`<button class="btn sec sm" onclick="fotoPrincipal('${eid}',${i})">Hacer principal</button>`:""}
+     ${nav}<button class="btn acc sm" onclick="closeModal()">Cerrar</button>`, true);
+}
+function reordenarFotos(eid){
+  (FOTOS[eid]||[]).forEach((f,k)=>{ if(f.orden!==k){ f.orden = k;
+    FB.fs.updateDoc(FB.fs.doc(FB.db, RAIZ, "main", "fotos", f.id), {orden:k}).catch(err=>console.warn(err)); } });
+}
+function fotoPrincipal(eid, i){
+  const F = FOTOS[eid]; if(!Array.isArray(F)||!F[i]) return;
+  F.unshift(F.splice(i,1)[0]); reordenarFotos(eid);
+  closeModal(true); renderDetalle(); toast("Foto principal actualizada");
+}
+function borrarFoto(eid, i){
+  const F = FOTOS[eid]; if(!Array.isArray(F)||!F[i]) return;
+  if(!confirm("¿Eliminar esta foto?\n\nQueda guardada en «Elementos eliminados» por si hay que recuperarla.")) return;
+  const f = F[i], e = expediente(eid);
+  aPapelera("foto", "Foto · "+(e?e.titulo:""), {foto:f});
+  FB.fs.deleteDoc(FB.fs.doc(FB.db, RAIZ, "main", "fotos", f.id)).catch(err=>console.warn(err));
+  F.splice(i,1); reordenarFotos(eid);
+  closeModal(true); renderDetalle(); toast("Foto eliminada");
+}
+function tabFot(e){
+  const F = FOTOS[e.id];
+  if(!Array.isArray(F)){ cargarFotos(e.id); return `<div class="card"><div class="empty">Cargando fotos…</div></div>`; }
+  return `<div class="card">
+    <div class="card-hd"><div class="t">Fotos del vehículo</div><span class="tiny muted">${F.length} de ${MAX_FOTOS}</span></div>
+    <div class="fotogrid">
+      ${F.map((f,i)=>`<div class="foto" onclick="verFoto('${e.id}',${i})"><img src="${f.data}" alt="" loading="lazy">${i===0?`<span>Principal</span>`:""}</div>`).join("")}
+      ${F.length<MAX_FOTOS?`<label class="foto add"><input type="file" accept="image/*" multiple onchange="subirFotos('${e.id}',this)" hidden>
+        <b>+</b><small>Agregar foto${MAX_FOTOS-F.length>1?"s":""}</small></label>`:""}
+    </div>
+    <p class="tiny muted" style="padding:0 16px 14px">Hasta ${MAX_FOTOS} fotos. Se achican automáticamente antes de guardarse para no llenar la nube.</p>
+  </div>`;
+}
+
+/* ================= WHATSAPP =================
+   Abre WhatsApp (o WhatsApp Web) con el mensaje listo para el número del cliente. */
+const ICON_WA = `<svg viewBox="0 0 24 24" class="icwa"><path d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.5-1.2A9 9 0 1 0 12 3z"/><path d="M8.8 8.6c.2-.5.5-.5.8-.5h.5c.2 0 .4 0 .6.5l.7 1.6c.1.2 0 .4-.1.6l-.5.6c-.1.1-.2.3 0 .5.5.9 1.4 1.8 2.4 2.3.2.1.4.1.5-.1l.6-.7c.2-.2.4-.2.6-.1l1.6.8c.2.1.4.2.4.4 0 .6-.3 1.4-1 1.7-.7.3-1.6.3-3-.3a9 9 0 0 1-3.9-3.6c-.6-1.1-.6-2.2-.2-3.7z"/></svg>`;
+function waNumero(tel){
+  let d = String(tel||"").replace(/\D/g,"");
+  if(d.length===10 && /^(809|829|849)/.test(d)) d = "1"+d;
+  return d.length>=10 ? d : "";
+}
+function mensajeWA(e, tipo){
+  const s = DB.settings, c = cliente(e.clienteId), emp = s.empresa||"MIA-RD";
+  const saludo = `Hola${c&&c.nombre?" "+c.nombre:""} 👋`;
+  if(tipo==="cot"){
+    const q = curCot(e), L = (q.lineas||[]).filter(l=>Number(l.monto)>0);
+    const vence = q.fecha ? new Date(Date.parse(q.fecha)+(Number(s.validez)||15)*864e5).toISOString().slice(0,10) : "";
+    return `${saludo}\n\nLe comparto la cotización *${q.numero}* para *${e.titulo}*:\n\n`+
+      L.map(l=>`• ${l.concepto}: ${money(l.monto)}`).join("\n")+
+      `\n\n*Total: ${money(totalCotDe(q))}*`+(vence?`\nVálida hasta: ${fshort(vence)}`:"")+
+      `\n\nCualquier duda, a la orden.\n${emp}`;
+  }
+  const bal = Math.max(0, balance(e)), libre = sinAsignar(e);
+  const pend = estadoConceptos(e).filter(x=>x.pend>0);
+  if(tipo==="cuenta"){
+    return `${saludo}\n\nEstado de cuenta de *${e.titulo}*${facturado(e)?` (factura ${e.factura.numero})`:""}:\n\n`+
+      `Total: ${money(totalReal(e))}\nAbonado: ${money(totalPag(e))}\n*Pendiente: ${money(bal)}*`+
+      (pend.length?`\n\nPendiente por concepto:\n`+pend.map(x=>`• ${x.l.concepto}: ${money(x.pend)}`).join("\n"):"")+
+      (libre>0?`\n\n(Tiene ${money(libre)} abonados que todavía vamos a aplicar a los conceptos.)`:"")+
+      `\n\nGracias por su confianza.\n${emp}`;
+  }
+  return `${saludo}\n\nLe informamos que su *${e.titulo}* está en la etapa: *${e.estado}*.\n\n`+
+    `Para continuar con el proceso tiene un balance pendiente de *${money(bal)}*.\n\nQuedamos atentos.\n${emp}`;
+}
+function enviarWhatsApp(eid, tipo){
+  const e = expediente(eid); if(!e) return;
+  const c = cliente(e.clienteId);
+  tipo = tipo || (facturado(e) ? "cuenta" : "cot");
+  const tel = $("waTel") ? $("waTel").value : (c&&c.telefono||"");
+  modal("Enviar por WhatsApp",
+    `<div class="chips-cal">${[["cot","Cotización"],["cuenta","Estado de cuenta"],["cobro","Recordatorio de pago"]].map(([k,t])=>
+      `<span class="chip-cal ${k===tipo?"on":""}" onclick="enviarWhatsApp('${eid}','${k}')">${t}</span>`).join("")}</div>
+     <div class="f"><label>Número de WhatsApp</label><input id="waTel" inputmode="tel" value="${esc(tel)}" placeholder="809-000-0000"></div>
+     <div class="f" style="margin-top:10px"><label>Mensaje (puedes editarlo)</label><textarea id="waTxt" style="min-height:230px">${esc(mensajeWA(e, tipo))}</textarea></div>
+     <p class="tiny muted" style="margin-top:8px">Se abre WhatsApp con el mensaje listo; solo tocas enviar. Para mandar el PDF, descárgalo con «Imprimir PDF» y adjúntalo en el chat.</p>`,
+    `<button class="btn sec" onclick="copiarWA()">Copiar texto</button>
+     <button class="btn wa" onclick="abrirWA()">${ICON_WA}Abrir WhatsApp</button>`, true);
+}
+function abrirWA(){
+  const n = waNumero($("waTel").value);
+  if(!n){ toast("Escribe un número de WhatsApp válido"); return; }
+  window.open("https://wa.me/"+n+"?text="+encodeURIComponent($("waTxt").value), "_blank", "noopener");
+  closeModal(true);
+}
+function copiarWA(){
+  const t = $("waTxt").value;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(()=>toast("Mensaje copiado"), ()=>{ $("waTxt").select(); document.execCommand("copy"); toast("Mensaje copiado"); });
 }
 
 /* Celular: cada celda de una tabla lleva el nombre de su columna (data-l), que el CSS
