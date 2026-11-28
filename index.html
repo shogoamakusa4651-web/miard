@@ -580,6 +580,8 @@ svg{display:block}
   .fgrid{grid-template-columns:minmax(0,1fr)}
   .chartcard,.movcard{min-width:0;overflow-x:auto}
 }
+.elegircli{margin-top:10px;max-height:46vh;overflow:auto;border:1px solid var(--line2);border-radius:12px}
+.igrid1{display:block;margin-top:16px}
 .sver{padding:0 16px 8px;font-size:10.5px;font-weight:700;color:var(--faint);letter-spacing:.4px}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(90px);background:var(--navy);color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;font-weight:700;z-index:200;transition:transform .28s cubic-bezier(.2,.9,.3,1.3);pointer-events:none;box-shadow:0 20px 50px rgba(15,15,25,.35)}
 #toast.on{transform:translateX(-50%) translateY(0)}
@@ -2074,7 +2076,8 @@ function leerFormCliente(c){
   c.notas=$("mNot").value.trim();
   return c;
 }
-function nuevoCliente(){
+function nuevoCliente(luegoExp){
+  state.luegoExp = !!luegoExp;   // true = al crearlo, seguir a "Nuevo expediente"
   modal("Nuevo cliente",
     formCliente()+`<p class="tiny muted" style="margin-top:10px">Solo el nombre es obligatorio. Todo lo demás se puede completar después.</p>`,
     `<button class="btn sec" onclick="closeModal()">Cancelar</button>
@@ -2086,6 +2089,7 @@ function saveCliente(){
   const c = leerFormCliente({id:uid(), creado:today()});
   DB.clientes.unshift(c); state.cli=c.id; state.exp=null; state.ctab="exp";
   closeModal(true); renderAll(); toast("Cliente creado");
+  if(state.luegoExp){ state.luegoExp = false; nuevoExpediente(); }
 }
 function editarCliente(id){
   const c = cliente(id); if(!c) return;
@@ -2110,6 +2114,28 @@ function borrarCliente(id){
 }
 
 /* ================= ACCIONES: EXPEDIENTES ================= */
+/* Desde Inicio: primero se elige el cliente (o se crea uno) y luego el expediente. */
+function expedienteDesdeInicio(){
+  modal("Nuevo expediente",
+    `<div class="f"><label>¿Para qué cliente?</label>
+       <input id="mBusCli" placeholder="Busca por nombre, teléfono o cédula…" autocomplete="off" oninput="pintarElegirCli(this.value)"></div>
+     <div id="mListCli" class="ilist elegircli"></div>`,
+    `<button class="btn sec" onclick="closeModal()">Cancelar</button>
+     <button class="btn acc" onclick="nuevoCliente(true)">+ Cliente nuevo</button>`);
+  pintarElegirCli("");
+}
+function pintarElegirCli(q){
+  const norm = x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const k = norm(q).trim();
+  const lista = DB.clientes.filter(c=>!k || [c.nombre,c.telefono,c.documento].some(v=>norm(v).includes(k)))
+    .sort((a,b)=>a.nombre.localeCompare(b.nombre,"es")).slice(0,40);
+  $("mListCli").innerHTML = lista.length ? lista.map(c=>{ const n = expsDe(c.id).length;
+    return `<div class="irow" onclick="elegirCliExp('${c.id}')">
+      <div class="av" style="background:${avColor(c.nombre)}">${esc(inicial(c.nombre))}</div>
+      <div class="grow"><div class="nm trunc">${esc(c.nombre)}</div><div class="f">${c.telefono?esc(c.telefono)+" · ":""}${n} expediente${n!==1?"s":""}</div></div></div>`; }).join("")
+    : `<div class="empty">Ningún cliente coincide. Toca «+ Cliente nuevo».</div>`;
+}
+function elegirCliExp(id){ state.cli = id; state.exp = null; nuevoExpediente(); }
 function nuevoExpediente(){
   const c = cliente(state.cli); if(!c) return;
   const def = DB.settings.plantillaDef;
@@ -2144,7 +2170,9 @@ function saveExpediente(){
     pagos:[], recordatorios:[]
   };
   DB.expedientes.unshift(e); state.exp=e.id; state.tab="cot"; state.cotOpen=null;
-  closeModal(true); renderAll(); toast("Expediente creado");
+  closeModal(true);
+  if(state.view!=="cli") setView("cli"); else renderAll();   // desde Inicio: abre el expediente nuevo
+  toast("Expediente creado");
 }
 function setExp(id,k,v){ const e=expediente(id); if(e){ e[k]=v; renderAll(); } }
 function setCot(id,k,v){ const e=expediente(id); if(e){ curCot(e)[k]=v; save(); } }
@@ -2505,14 +2533,11 @@ function renderRecPag(){
 function irA(cid,eid){ state.cli=cid; state.exp=eid; state.tab="rem"; state.cotOpen=null; closeModal(true); setView("cli"); }
 
 /* ================= INICIO ================= */
+/* Inicio no muestra cobros ni deudas (es lo primero que se ve al abrir la app y puede
+   estar a la vista de otros). Esos números viven en Finanzas y en la ficha del cliente. */
 function renderInicio(){
-  const t = today(), mes = t.slice(0,7);
-  const porCobrar = DB.clientes.map(c=>({c, r:resumenCliente(c.id)})).filter(x=>x.r.balance>0)
-    .sort((a,b)=>b.r.balance-a.r.balance);
-  const totCobrar = porCobrar.reduce((s,x)=>s+x.r.balance,0);
+  const t = today();
   const activos = DB.expedientes.filter(e=>e.estado!=="Entregado");
-  let cobradoMes = 0;
-  DB.expedientes.forEach(e=>(e.pagos||[]).forEach(p=>{ if((p.fecha||"").startsWith(mes)) cobradoMes += Number(p.monto)||0; }));
   const rems = [];
   DB.expedientes.forEach(e=>remPend(e).forEach(r=>rems.push({e, c:cliente(e.clienteId), r, venc: r.fecha && r.fecha<=t})));
   rems.sort((a,b)=>(a.r.fecha||"9999").localeCompare(b.r.fecha||"9999"));
@@ -2529,8 +2554,6 @@ function renderInicio(){
       Cada cliente guarda sus expedientes, cotizaciones, facturas y pagos.<br><br>
       <button class="btn acc" onclick="setView('cli');nuevoCliente()">+ Nuevo cliente</button></div></div>` : `
     <div class="fkpis">
-      ${kpi("Por cobrar", money(totCobrar), totCobrar>0?"var(--red)":"var(--green)", `${porCobrar.length} cliente${porCobrar.length!==1?"s":""} con balance`)}
-      ${kpi("Cobrado este mes", money(cobradoMes), "var(--green)", "Abonos registrados", "setView('fin')")}
       ${kpi("Expedientes activos", activos.length, null, `${DB.expedientes.length} en total`, "state.expF='';setView('exp')")}
       ${kpi("Recordatorios", rems.length, nVenc?"var(--red)":null, nVenc?`${nVenc} vencido${nVenc!==1?"s":""}`:"Ninguno vencido", "setView('rem')")}
     </div>
@@ -2541,16 +2564,7 @@ function renderInicio(){
         return `<div class="etapa" onclick="state.expF='${s}';setView('exp')"><span class="badge ${PILL[s]}">${s}</span><div class="n">${n}</div></div>`; }).join("")}</div>
     </div>
 
-    <div class="igrid">
-      <div class="card">
-        <div class="card-hd"><span class="t">Quién debe</span><span class="lnk" onclick="setView('fin')">Finanzas →</span></div>
-        <div class="ilist">${porCobrar.length ? porCobrar.slice(0,6).map(x=>`
-          <div class="irow" onclick="selCliente('${x.c.id}')">
-            <div class="av" style="background:${avColor(x.c.nombre)}">${esc(inicial(x.c.nombre))}</div>
-            <div class="grow"><div class="nm trunc">${esc(x.c.nombre)}</div><div class="f">${x.r.apr.length} expediente${x.r.apr.length!==1?"s":""} aprobado${x.r.apr.length!==1?"s":""}</div></div>
-            <div class="amt" style="color:var(--red)">${money(x.r.balance)}</div></div>`).join("")
-          : `<div class="empty">Nadie tiene balance pendiente.</div>`}</div>
-      </div>
+    <div class="igrid1">
       <div class="card">
         <div class="card-hd"><span class="t">Próximos recordatorios</span><span class="lnk" onclick="setView('rem')">Ver todos →</span></div>
         <div class="ilist">${rems.length ? rems.slice(0,6).map(x=>`
@@ -2568,7 +2582,7 @@ function renderInicio(){
           <td><span class="badge ${PILL[e.estado]||"b-prospecto"}">${esc(e.estado)}</span></td>
           <td class="num">${money(totalCot(e))}</td><td class="num sub">${fshort(e.creado)}</td></tr>`; }).join("")}</tbody></table>
     </div>`,
-    `<button class="btn" onclick="setView('cli');nuevoCliente()">+ Nuevo cliente</button>`,
+    `<button class="btn" onclick="expedienteDesdeInicio()">+ Nuevo expediente</button>`,
     new Date().toLocaleDateString("es-DO",{weekday:"long", day:"numeric", month:"long", year:"numeric"}));
 }
 
