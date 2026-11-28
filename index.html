@@ -667,6 +667,13 @@ svg{display:block}
   .clifiltros{grid-template-columns:1fr}
   #viewCli .col-list{padding:12px 16px 32px;grid-template-columns:minmax(0,1fr);gap:8px}
 }
+/* Pantalla de carga */
+#login.cargando{grid-template-columns:1fr}
+#login.cargando #loginBrand{display:none}
+#login.cargando #loginCard{width:auto;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
+#login.cargando #loginLogo img{height:40px}
+.spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--line2);border-top-color:var(--accent);animation:girar .8s linear infinite}
+@keyframes girar{to{transform:rotate(360deg)}}
 ::-webkit-scrollbar{width:9px;height:9px}
 ::-webkit-scrollbar-thumb{background:oklch(0.82 0.005 90);border-radius:9px}
 
@@ -1315,6 +1322,7 @@ function cerrarNube(){
    de Firebase (Authentication → Usuarios) y se autorizan en Firestore
    (colección "miembros", documento con el UID del usuario). */
 function renderLogin(msg){
+  $("login").classList.remove("cargando");
   $("loginCard").innerHTML = `
     <div id="loginLogo"></div>
     <div class="lg-h">Bienvenido</div>
@@ -1332,9 +1340,11 @@ function renderLogin(msg){
   paintLogos();
   setTimeout(()=>{ const f=$("lgUser"); if(f)f.focus(); },50);
 }
+/* Al abrir o actualizar: pantalla de carga sola y centrada (no la de entrar). */
 function pantallaCargando(t){
-  $("loginCard").innerHTML = `<div id="loginLogo"></div><div class="lg-h">${esc(t||"Cargando…")}</div>
-    <div class="lg-sub">Un momento.</div>`;
+  $("login").classList.add("cargando");
+  $("loginCard").innerHTML = `<div id="loginLogo"></div><div class="spin"></div>
+    <div class="lg-sub" style="margin:0">${esc(t||"Cargando…")}</div>`;
   paintLogos();
 }
 const MSG_AUTH = {
@@ -1417,6 +1427,7 @@ async function alCambiarSesion(user){
 }
 
 function entrar(){
+  $("login").classList.remove("cargando");
   $("login").style.display = "none";
   $("app").style.display = "grid";
   boot();
@@ -1487,16 +1498,22 @@ function anotarRuta(reemplazar){
 window.addEventListener("popstate", ev=>{
   const r = ev.state; if(!r || !NUBE.activa) return;
   if($("overlay").classList.contains("on")) closeModal(true);
+  aplicarRuta(r);
+});
+/* Lleva la app a una ruta guardada (atrás/adelante del navegador o al actualizar la página). */
+function aplicarRuta(r){
   restaurandoRuta = true;
   try{
     state.cli = r.c && cliente(r.c) ? r.c : null;
     state.exp = r.e && expediente(r.e) ? r.e : null;
     state.cotOpen = state.exp ? r.q : null;
     state.origen = r.o || "cli";
-    setView(r.v);
+    setView(VISTAS[r.v] ? r.v : "ini");
+    // setView anota como origen la vista anterior; aquí manda la ruta guardada.
+    if(state.view==="cli" && r.o){ state.origen = r.o; renderVistaClientes(); }
   }finally{ restaurandoRuta = false; }
   rutaActual = JSON.stringify(ruta());
-});
+}
 function menuMovil(abrir){
   const s = $("side"), b = $("velo"); if(!s) return;
   s.classList.toggle("open", !!abrir); b.classList.toggle("on", !!abrir);
@@ -3405,7 +3422,10 @@ function boot(){
   $("usrNom").title = un;
   $("usrAv").textContent = (un.trim()[0]||"·").toUpperCase();
   setRango(state.rango==="custom"?"mes":state.rango);
-  setView(state.view);
+  // Al actualizar la página se queda donde estaba (módulo, cliente y expediente).
+  const h = history.state, v = (location.hash||"").slice(1);
+  if(h && h.v) aplicarRuta(h);
+  else setView(VISTAS[v] ? v : state.view);
   renderAll();
 }
 
