@@ -388,7 +388,11 @@ svg{display:block}
 .modal-x{width:34px;height:34px;border-radius:9px;background:oklch(0.955 0.004 95);display:flex;align-items:center;justify-content:center;color:var(--label);font-size:15px}
 .modal-x:hover{background:oklch(0.93 0.005 90)}
 .modal-bd{padding:22px 24px;overflow-y:auto}
-.modal-ft{display:flex;gap:10px;justify-content:flex-end;padding:16px 24px;border-top:1px solid var(--line2);background:var(--mid)}
+.modal-ft{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;padding:16px 24px;border-top:1px solid var(--line2);background:var(--mid)}
+.btn.danger{background:var(--red)}
+.descartar{flex:1 1 100%;display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:600;color:var(--red)}
+.descartar span{flex:1 1 auto;text-align:left}
+.descartar .btn{flex:none}
 .modal-ft .btn{padding:11px 20px;font-size:13.5px}
 .modal-ft .btn.sec{padding:11px 18px}
 .f label{display:block;font-size:12.5px;font-weight:700;color:var(--label);margin-bottom:6px}
@@ -1010,11 +1014,20 @@ function modal(title, body, footer, wide, autosave){
   $("overlay").classList.add("on");
   setTimeout(()=>{const f=$("modal").querySelector("input,textarea,select");if(f)f.focus()},40);
 }
+/* Con datos sin guardar, pregunta DENTRO de la ventana (no con confirm() del navegador,
+   que algunos navegadores bloquean y entonces la ✕ y «Cancelar» no hacían nada). */
 function closeModal(force){
-  if(!force && modalDirty && !confirm("Tienes datos sin guardar en esta ventana.\n\n¿Salir y descartarlos?")) return;
-  modalDirty = false;
-  $("overlay").classList.remove("on");
+  if(!force && modalDirty){
+    const ft = $("modal").querySelector(".modal-ft"); if(!ft) return;
+    if(ft.querySelector(".descartar")){ cerrarYa(); return; }   // segundo clic en ✕ / Cancelar / Esc: cerrar
+    ft.insertAdjacentHTML("afterbegin", `<div class="descartar"><span>Hay cambios sin guardar.</span>
+      <button class="btn sec sm" onclick="this.parentNode.remove()">Seguir aquí</button>
+      <button class="btn danger sm" onclick="cerrarYa()">Descartar y salir</button></div>`);
+    return;
+  }
+  cerrarYa();
 }
+function cerrarYa(){ modalDirty = false; ABONO = null; $("overlay").classList.remove("on"); }
 document.addEventListener("keydown",e=>{
   if(e.key==="Escape" && $("overlay").classList.contains("on")){ e.preventDefault(); closeModal(); }
 });
