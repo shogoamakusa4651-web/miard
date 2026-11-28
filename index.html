@@ -507,8 +507,9 @@ svg{display:block}
   #mbar button{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center}
   #mbar button svg{width:22px;height:22px;stroke:var(--text);fill:none;stroke-width:2;stroke-linecap:round}
   #mbar img{height:22px;width:auto}
-  #mbar .atras{margin-left:auto;width:auto;height:36px;padding:0 13px 0 8px;gap:2px;border:1px solid var(--line2);border-radius:18px;background:var(--surface);font-size:13px;font-weight:700;color:var(--text)}
-  #mbar .atras svg{width:18px;height:18px}
+  #mbar .atras{width:34px;height:34px;margin-right:-8px;border-radius:50%}
+  #mbar .atras:active{background:var(--mid)}
+  #mbar .atras svg{width:22px;height:22px;stroke-width:2.2}
   #velo{position:fixed;inset:0;background:oklch(0.2 0.02 260 / .35);z-index:65;display:none}
   #velo.on{display:block}
   .pwrap,#viewFin{padding:18px 16px 40px}
@@ -631,9 +632,9 @@ svg{display:block}
 
   <div class="maincol">
     <div id="mbar">
+      <button id="btnAtras" class="atras" onclick="history.back()" style="display:none" aria-label="Atrás" title="Atrás"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <button onclick="menuMovil(true)" aria-label="Menú"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div id="mbLogo"></div>
-      <button id="btnAtras" class="atras" onclick="history.back()" style="display:none"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>Atrás</button>
     </div>
 
     <section class="vw" id="viewIni"></section>
