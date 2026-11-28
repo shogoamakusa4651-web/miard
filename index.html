@@ -507,6 +507,8 @@ svg{display:block}
   #mbar button{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center}
   #mbar button svg{width:22px;height:22px;stroke:var(--text);fill:none;stroke-width:2;stroke-linecap:round}
   #mbar img{height:22px;width:auto}
+  #mbar .atras{margin-left:auto;width:auto;height:36px;padding:0 13px 0 8px;gap:2px;border:1px solid var(--line2);border-radius:18px;background:var(--surface);font-size:13px;font-weight:700;color:var(--text)}
+  #mbar .atras svg{width:18px;height:18px}
   #velo{position:fixed;inset:0;background:oklch(0.2 0.02 260 / .35);z-index:65;display:none}
   #velo.on{display:block}
   .pwrap,#viewFin{padding:18px 16px 40px}
@@ -580,7 +582,7 @@ svg{display:block}
   .fgrid{grid-template-columns:minmax(0,1fr)}
   .chartcard,.movcard{min-width:0;overflow-x:auto}
 }
-#verTag{position:fixed;bottom:8px;right:12px;z-index:40;font-size:10.5px;font-weight:700;color:var(--faint);letter-spacing:.4px;pointer-events:none;opacity:.7}
+.sver{padding:0 16px 8px;font-size:10.5px;font-weight:700;color:var(--faint);letter-spacing:.4px}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(90px);background:var(--navy);color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;font-weight:700;z-index:200;transition:transform .28s cubic-bezier(.2,.9,.3,1.3);pointer-events:none;box-shadow:0 20px 50px rgba(15,15,25,.35)}
 #toast.on{transform:translateX(-50%) translateY(0)}
 ::-webkit-scrollbar{width:9px;height:9px}
@@ -618,6 +620,7 @@ svg{display:block}
       <div class="ni" id="nav_pl" onclick="setView('pl')"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Plantillas</div>
       <div class="ni" id="nav_aju" onclick="setView('aju')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>Ajustes</div>
     </nav>
+    <div class="sver" id="verTag"></div>
     <div class="sfoot">
       <div class="av" id="usrAv">M</div>
       <div class="txt"><b id="usrNom"></b><span><i id="nubeEst" class="nube"></i>Administrador</span></div>
@@ -630,6 +633,7 @@ svg{display:block}
     <div id="mbar">
       <button onclick="menuMovil(true)" aria-label="Menú"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div id="mbLogo"></div>
+      <button id="btnAtras" class="atras" onclick="history.back()" style="display:none"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>Atrás</button>
     </div>
 
     <section class="vw" id="viewIni"></section>
@@ -661,7 +665,6 @@ svg{display:block}
     <section class="vw" id="viewPl"></section>
     <section class="vw" id="viewAju"></section>
   </div>
-  <div id="verTag"></div>
 </div>
 
 <div id="overlay"><div class="modal" id="modal"></div></div>
@@ -1403,14 +1406,23 @@ function setView(v){
   const el = $(VISTAS[v]); if(el && v!=="cli") el.scrollTop = 0;
 }
 /* ---- Historial: el botón "atrás" (navegador, Mac, gesto del celular) vuelve a la pantalla anterior ---- */
-let rutaActual = "", restaurandoRuta = false;
+let rutaActual = "", restaurandoRuta = false, primeraRuta = true;
 function ruta(){ return {v:state.view, c:state.cli||null, e:state.exp||null, q:state.cotOpen||null}; }
 function anotarRuta(reemplazar){
   if(restaurandoRuta) return;
   const r = ruta(), k = JSON.stringify(r);
   if(k===rutaActual) return;
   rutaActual = k;
-  try{ history[reemplazar||!history.state?"replaceState":"pushState"](r, "", "#"+r.v); }catch(_){}
+  // Al abrir la app se empieza en 0; cada pantalla nueva suma 1. Con 0 no hay "Atrás".
+  const prev = history.state, reemp = reemplazar || primeraRuta || !prev;
+  r.i = reemp ? (primeraRuta ? 0 : (prev && prev.i) || 0) : ((prev && prev.i) || 0) + 1;
+  primeraRuta = false;
+  try{ history[reemp?"replaceState":"pushState"](r, "", "#"+r.v); }catch(_){}
+  pintarAtras();
+}
+function pintarAtras(){
+  const b = $("btnAtras"); if(!b) return;
+  b.style.display = history.state && history.state.i > 0 ? "" : "none";
 }
 window.addEventListener("popstate", ev=>{
   const r = ev.state; if(!r || !NUBE.activa) return;
@@ -1423,6 +1435,7 @@ window.addEventListener("popstate", ev=>{
     setView(r.v);
   }finally{ restaurandoRuta = false; }
   rutaActual = JSON.stringify(ruta());
+  pintarAtras();
 });
 function menuMovil(abrir){
   const s = $("side"), b = $("velo"); if(!s) return;
