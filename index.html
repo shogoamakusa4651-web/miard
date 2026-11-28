@@ -433,6 +433,10 @@ svg{display:block}
 #viewCli{grid-template-columns:300px minmax(0,1fr);overflow:hidden}
 #viewCli.on{display:grid}
 #viewCli .detail{background:var(--detail)}
+/* Dentro de un cliente o expediente la lista de clientes se oculta (también en PC):
+   se vuelve a ella con «‹ Clientes» / el módulo de origen en la ruta de arriba. */
+#viewCli.sel{grid-template-columns:minmax(0,1fr)}
+#viewCli.sel .col-cli{display:none}
 .ficha{overflow-y:auto;background:var(--detail);min-height:0}
 .fwrap{padding:22px 28px 40px;max-width:1180px}
 .fhead{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
