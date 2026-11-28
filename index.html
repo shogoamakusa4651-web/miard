@@ -640,7 +640,7 @@ svg{display:block}
 /* ---- Clientes: la lista es la portada del módulo (toda la pantalla, tarjetas) ---- */
 #viewCli:not(.sel){grid-template-columns:minmax(0,1fr);overflow-y:auto}
 #viewCli:not(.sel) #ficha,#viewCli:not(.sel) #detail{display:none!important}
-#viewCli .col-cli{border-right:none;background:var(--bg);overflow:visible;width:100%;max-width:1240px}
+#viewCli .col-cli{border-right:none;background:var(--bg);overflow:visible;width:100%}
 #viewCli .col-head{padding:26px 30px 4px}
 #viewCli .col-caption{align-items:flex-end;margin-bottom:16px;gap:12px;flex-wrap:wrap}
 #viewCli .col-caption .cap{font-family:var(--display);font-size:26px;font-weight:700;letter-spacing:-.6px;color:var(--navy-ink);text-transform:none}
@@ -649,7 +649,17 @@ svg{display:block}
 #viewCli .btn-new{padding:10px 14px;font-size:13px}
 .clifiltros{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:10px}
 .clifiltros select{padding:9px 11px;font-size:13px}
-#viewCli .col-list{padding:14px 30px 48px;display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:12px;overflow:visible;align-content:start}
+#viewCli .col-list{padding:14px 30px 48px;display:block;overflow:visible}
+.clitabla{overflow-x:auto}
+.clitabla .tbl td{padding:10px 14px}
+.clitabla .cav{width:52px;padding-right:0}
+.clitabla .av{width:34px;height:34px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.clitabla .dir{max-width:280px;color:var(--muted2)}
+.clitabla .nowrap{white-space:nowrap}
+.clitabla .nd{color:var(--faint)}
+.clitabla .aldia{color:var(--green);font-weight:600;font-size:12px}
+.clitot{text-align:right;font-size:12px;color:var(--muted);margin-top:8px}
+.clifiltros{max-width:820px}
 #viewCli .col-list>.empty{grid-column:1/-1}
 #viewCli .cli{background:var(--surface);border:1px solid var(--line2);border-radius:14px;padding:14px;gap:12px;box-shadow:0 1px 2px oklch(0.2 0.01 260 / .04)}
 #viewCli .cli:hover{background:var(--surface);border-color:var(--accent-border);box-shadow:0 4px 14px oklch(0.2 0.01 260 / .08)}
@@ -665,7 +675,9 @@ svg{display:block}
   #viewCli .col-head{padding:18px 16px 4px}
   #viewCli .col-caption .cap{font-size:22px}
   .clifiltros{grid-template-columns:1fr}
-  #viewCli .col-list{padding:12px 16px 32px;grid-template-columns:minmax(0,1fr);gap:8px}
+  #viewCli .col-list{padding:12px 16px 32px}
+  .clitabla{overflow-x:visible}
+  .clitabla .cav,.clitabla td.dir{display:none}
 }
 /* Pantalla de carga */
 #login.cargando{grid-template-columns:1fr}
@@ -1965,16 +1977,23 @@ function renderListaFicha(){
   if(ord==="saldo")        list.sort((a,b)=>R[b.id].balance-R[a.id].balance);
   else if(ord==="reciente") list.sort((a,b)=>(b.creado||"").localeCompare(a.creado||""));
   else                     list.sort((a,b)=>(a.nombre||"").localeCompare(b.nombre||"","es"));
-  $("listCli2").innerHTML = list.length ? list.map(c=>{
-    const r = R[c.id];
-    return `<div class="cli ${state.cli===c.id?"on":""}" onclick="selCliente('${c.id}')">
-      <div class="av" style="background:${avColor(c.nombre)}">${esc(inicial(c.nombre))}</div>
-      <div class="grow"><div class="nm trunc">${esc(c.nombre)}</div>
-        <div class="sub trunc">${esc(c.documento||c.telefono||"Sin datos de contacto")}</div></div>
-      <div class="right"><div class="saldo ${r.balance>0?"debe":""}">${r.balance>0?money(r.balance):"Al día"}</div>
-        <div class="nexp">${r.ex.length} expediente${r.ex.length!==1?"s":""}</div></div>
-    </div>`;
-  }).join("") : `<div class="empty">${q?"Ningún cliente coincide.":"Sin clientes.<br>Presiona <b>Nuevo</b> para empezar."}</div>`;
+  const v = x => x ? esc(x) : '<span class="nd">—</span>';
+  $("listCli2").innerHTML = list.length ? `<div class="card clitabla"><table class="tbl">
+    <thead><tr><th class="cav"></th><th>Nombre</th><th>Cédula / RNC</th><th>Teléfono</th><th>Correo</th><th>Dirección</th>
+      <th class="num">Expedientes</th><th class="num">Balance</th></tr></thead>
+    <tbody>${list.map(c=>{ const r = R[c.id];
+      return `<tr class="go" onclick="selCliente('${c.id}')">
+        <td class="cav"><div class="av" style="background:${avColor(c.nombre)}">${esc(inicial(c.nombre))}</div></td>
+        <td><b>${esc(c.nombre)}</b>${c.tipo==="Empresa"?'<div class="sub">Empresa</div>':""}</td>
+        <td class="mono">${v(c.documento)}</td>
+        <td class="nowrap">${v(c.telefono)}</td>
+        <td>${v(c.email)}</td>
+        <td class="dir">${v(c.direccion)}</td>
+        <td class="num">${r.ex.length}</td>
+        <td class="num">${r.balance>0?`<b style="color:var(--red)">${money(r.balance)}</b>`:'<span class="aldia">Al día</span>'}</td>
+      </tr>`; }).join("")}</tbody></table></div>
+    <div class="clitot">Mostrando ${list.length} de ${DB.clientes.length}</div>`
+    : `<div class="empty">${q?"Ningún cliente coincide.":"Sin clientes.<br>Presiona <b>Nuevo cliente</b> para empezar."}</div>`;
   $("cntCli2").textContent = DB.clientes.length;
 }
 
