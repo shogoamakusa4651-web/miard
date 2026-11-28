@@ -513,19 +513,60 @@ svg{display:block}
   #viewCli{grid-template-columns:1fr}
   #viewCli.sel .col-cli{display:none}
   #viewCli:not(.sel) .ficha,#viewCli:not(.sel) .detail{display:none}
-  .igrid,.g2,.g2.even{grid-template-columns:1fr}
-  .etapas{grid-template-columns:repeat(3,1fr)}
-  .ckpis,.fkpis{grid-template-columns:repeat(2,1fr)}
+  .igrid,.g2,.g2.even{grid-template-columns:minmax(0,1fr)}
+  .etapas{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ckpis,.fkpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fkpis .fk,.ckpis .fk{padding:13px 13px;min-width:0}
+  .fkpis .val,.ckpis .val{font-size:clamp(15px,4.6vw,19px)!important;letter-spacing:-.5px}
   .dwrap,.fwrap{padding:16px}
   .dtop{flex-direction:column}
+  .dtop .row{flex-wrap:wrap}
+  .plrow{grid-template-columns:18px minmax(0,1fr) 88px 72px;gap:4px}
+  .plrow .acts button{width:22px}
+  .grow b{overflow-wrap:anywhere}
   .card{overflow-x:auto}
   .sheet .mem,.sheet .sign{padding-left:18px;padding-right:18px;margin-left:18px;margin-right:18px}
   .cotgrid,.cottools,.cotbot{margin-left:14px;margin-right:14px}
   .cotbot{flex-direction:column;align-items:stretch}
   .cottot{width:auto}
   .sheet .party{grid-template-columns:1fr;margin:0 14px}
+  /* Hoja en celular: membrete en columna y cada concepto en dos líneas
+     (concepto arriba; cotizado · real · variación abajo). */
+  .sheet .mem{flex-direction:column;gap:14px;padding:22px 16px 16px;margin:0}
+  .sheet .mem .doc{text-align:left}
+  .sheet .mem .doc .k{font-size:19px}
+  .cotgrid .hd,.crow{grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) auto;grid-template-areas:"n cn cn cn" ". cq cr var";column-gap:6px;row-gap:2px}
+  .cotgrid .hd{padding:8px 10px}
+  .finhd .tools{flex-wrap:wrap}
+  .finhd .tools .chips-cal{flex:1 1 100%}
+  .chip-cal{white-space:nowrap}
+  /* Balance por cliente en celular: cada cliente es una tarjeta de dos líneas
+     (nombre + por cobrar arriba; cotizado · cobrado · variación abajo). */
+  .baltable .thd{display:none}
+  .balrow{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"who who pc" "cot cob va";gap:8px 10px;padding:13px 14px}
+  .balrow .who{grid-area:who;min-width:0}
+  .balrow .nm{overflow-wrap:anywhere}
+  .balrow .c.cot{grid-area:cot;text-align:left}
+  .balrow .c.cob{grid-area:cob;text-align:left}
+  .balrow .c.pc{grid-area:pc}
+  .balrow .c.va{grid-area:va}
+  .balrow .c::before{display:block;font-size:10px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+  .balrow .c.cot::before{content:"Cotizado"}
+  .balrow .c.cob::before{content:"Cobrado"}
+  .balrow .c.pc::before{content:"Por cobrar"}
+  .balrow .c.va::before{content:"Variación"}
+  .bar-col:nth-child(even) .d{visibility:hidden}  /* 30 días no caben: un número sí, otro no */
+  .cottools .muted{display:none}                 /* atajos de teclado: no aplican en celular */
+  .sheet .sign{flex-direction:column;align-items:center;gap:34px}
+  .crow{padding:7px 10px}
+  .cotgrid .hd span:nth-child(1),.crow .n{grid-area:n}
+  .cotgrid .hd span:nth-child(2),.crow .cn{grid-area:cn}
+  .cotgrid .hd span:nth-child(3),.crow .cq{grid-area:cq}
+  .cotgrid .hd span:nth-child(4),.crow .cr{grid-area:cr}
+  .cotgrid .hd span:nth-child(5),.crow .var{grid-area:var;min-width:64px}
   .modal{max-height:92vh}
-  .fgrid{grid-template-columns:1fr}
+  .fgrid{grid-template-columns:minmax(0,1fr)}
+  .chartcard,.movcard{min-width:0;overflow-x:auto}
 }
 #verTag{position:fixed;bottom:8px;right:12px;z-index:40;font-size:10.5px;font-weight:700;color:var(--faint);letter-spacing:.4px;pointer-events:none;opacity:.7}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(90px);background:var(--navy);color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;font-weight:700;z-index:200;transition:transform .28s cubic-bezier(.2,.9,.3,1.3);pointer-events:none;box-shadow:0 20px 50px rgba(15,15,25,.35)}
