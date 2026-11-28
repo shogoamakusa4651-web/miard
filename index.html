@@ -540,6 +540,18 @@ svg{display:block}
   .finhd .tools{flex-wrap:wrap}
   .finhd .tools .chips-cal{flex:1 1 100%}
   .chip-cal{white-space:nowrap}
+  /* Tablas en celular: cada fila es una tarjeta. La primera celda (vehículo, número…)
+     va arriba a lo ancho; el resto en dos columnas con el nombre de su columna
+     (data-l lo pone etiquetarTablas()). */
+  .tbl thead{display:none}
+  .tbl,.tbl tbody,.tbl tfoot{display:block;width:100%}
+  .tbl tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 14px;padding:14px 16px;border-bottom:1px solid oklch(0.955 0.004 95)}
+  .tbl tr:last-child{border-bottom:none}
+  .tbl td{display:block;padding:0;border:none!important;background:none!important;text-align:left!important;min-width:0;overflow-wrap:anywhere}
+  .tbl td:first-child{grid-column:1/-1}
+  .tbl td[data-l]:not(:first-child)::before{content:attr(data-l);display:block;font-size:10px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+  .tbl tr.go:active{background:oklch(0.975 0.004 95)}
+  .tbl tfoot tr{background:var(--mid);border-top:1px solid var(--line2)}
   /* Balance por cliente en celular: cada cliente es una tarjeta de dos líneas
      (nombre + por cobrar arriba; cotizado · cobrado · variación abajo). */
   .baltable .thd{display:none}
@@ -3076,6 +3088,22 @@ function pantallaBloqueo(){
     <p class="tiny muted" style="margin-top:14px;line-height:1.6">Envía ese archivo a soporte para recuperarlo.</p>`;
   paintLogos();
 }
+
+/* Celular: cada celda de una tabla lleva el nombre de su columna (data-l), que el CSS
+   muestra como etiqueta cuando la fila se convierte en tarjeta. Se respeta colspan
+   (filas de totales). Cambiar atributos no dispara el observador: no hay ciclo. */
+function etiquetarTablas(){
+  document.querySelectorAll("table.tbl").forEach(t=>{
+    const th = [...t.querySelectorAll("thead th")].map(x=>x.textContent.trim());
+    if(!th.length) return;
+    t.querySelectorAll("tbody tr, tfoot tr").forEach(tr=>{
+      let col = 0;
+      for(const td of tr.cells){ const l = th[col]||""; if(td.dataset.l!==l) td.dataset.l = l; col += td.colSpan||1; }
+    });
+  });
+}
+new MutationObserver(()=>{ clearTimeout(etiquetarTablas.t); etiquetarTablas.t = setTimeout(etiquetarTablas, 0); })
+  .observe(document.body, {childList:true, subtree:true});
 
 load();   // copia guardada en este navegador: solo se usa para pasarla a la nube la primera vez
 if(DATOS_BLOQUEADOS) pantallaBloqueo();
