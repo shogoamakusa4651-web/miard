@@ -1365,7 +1365,7 @@ let entrando = false;
 async function alCambiarSesion(user){
   if(!user){
     cerrarNube();
-    $("app").style.display = "none"; $("login").style.display = "flex";
+    $("app").style.display = "none"; $("login").style.display = "";   // vuelve al grid de dos columnas del CSS
     renderLogin(); return;
   }
   if(entrando || NUBE.activa) return;
