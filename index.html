@@ -2843,7 +2843,7 @@ function renderInicio(){
     </div>
 
     <div class="card" style="margin-top:16px">
-      <div class="card-hd"><span class="t">Expedientes recientes</span></div>
+      <div class="card-hd"><span class="t">Expedientes recientes</span><span class="lnk" onclick="state.expF='';setView('exp')">Ver todos →</span></div>
       <table class="tbl"><tbody>${recientes.map(e=>{ const c=cliente(e.clienteId);
         return `<tr class="go" onclick="irExp('${e.id}')"><td><b>${esc(e.titulo)}</b><div class="sub">${esc(c?c.nombre:"—")}</div></td>
           <td><span class="badge ${PILL[e.estado]||"b-prospecto"}">${esc(e.estado)}</span></td>
